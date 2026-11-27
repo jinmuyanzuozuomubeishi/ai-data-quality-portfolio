@@ -1,3 +1,4 @@
+![AI Data Quality Tests](https://github.com/jinmuyanzuozuomubeishi/ai-data-quality-portfolio/actions/workflows/ci.yml/badge.svg)
 
 # 基于Python的AI训练数据自动质检系统
 
