@@ -1,4 +1,4 @@
-﻿sample_id,error_type,severity,decision,review_status
-d,事实错误,严重,退回,待人工复核
-e,无明显错误,轻微,通过,正常
-d,事实错误,严重,通过,待人工复核
+﻿sample_id,error_type,severity,decision,review_status,is_invalid,has_conflict
+d,事实错误,严重,退回,待人工复核,False,True
+e,无明显错误,轻微,通过,正常,False,False
+d,事实错误,严重,合格,数据异常,True,True

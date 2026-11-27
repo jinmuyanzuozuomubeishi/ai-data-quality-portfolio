@@ -1,4 +1,7 @@
 import pandas as pd
+from quality_checker import detect_invalid_decisions
+
+
 from io import StringIO
 
 csv_data = """sample_id,error_type,severity,decision
@@ -7,7 +10,7 @@ e,无明显错误,轻微,通过
 d,事实错误,严重,通过
 """
 
-df = pd.read_csv(StringIO(csv_data))
+df = pd.read_csv("测试数据.csv", encoding="utf-8")
 
 print(df)
 print("数据形状：", df.shape)
@@ -39,9 +42,9 @@ print("去重后数量：", len(df_clean))
 
 print("空样本ID数量：", df["sample_id"].isna().sum())
 
-valid_decisions = ["通过", "退回"]
+invalid_mask = detect_invalid_decisions(df)
 
-invalid = df[~df["decision"].isin(valid_decisions)]
+invalid = df[invalid_mask]
 
 print("非法质检结果数量：", len(invalid))
 
@@ -121,17 +124,44 @@ print(conflict_details)
 
 df["review_status"] = "正常"
 
+df["is_invalid"] = ~df["decision"].isin(
+    ["通过", "退回"]
+)
+
+df["has_conflict"] = (
+    df["sample_id"].isin(conflict_ids.index)
+)
+
 df.loc[
-    df["sample_id"].isin(conflict_ids.index),
+    df["has_conflict"],
     "review_status"
 ] = "待人工复核"
 
+df.loc[
+    df["is_invalid"],
+    "review_status"
+] = "数据异常"
+
 print("复核状态：")
+print("异常标签：")
+print(df[["sample_id", "decision", "is_invalid", "has_conflict"]])
 print(df[["sample_id", "decision", "review_status"]])
 
 pending_count = (
     df["review_status"] == "待人工复核"
 ).sum()
+
+conflict_record_count = df["has_conflict"].sum()
+
+invalid_record_count = df["is_invalid"].sum()
+
+normal_record_count = (
+    df["review_status"] == "正常"
+).sum()
+
+print("冲突记录数量：", conflict_record_count)
+print("数据异常记录数量：", invalid_record_count)
+print("正常记录数量：", normal_record_count)
 
 print("待人工复核记录数量：", pending_count)
 
@@ -150,7 +180,7 @@ print(conflict_details[["sample_id", "decision"]])
 print("======================================")
 
 df_final = df[
-    df["review_status"] != "待人工复核"
+    df["review_status"] == "正常"
 ]
 
 final_pass_count = (
@@ -202,3 +232,47 @@ conflict_details.to_csv(
 )
 
 print("人工复核清单已导出")
+
+abnormal_count = df[
+    (df["has_conflict"]) | (df["is_invalid"])
+].shape[0]
+
+abnormal_rate = abnormal_count / len(df) if len(df) > 0 else 0
+
+print("存在异常的记录数量：", abnormal_count)
+print("异常记录覆盖率：", round(abnormal_rate * 100, 2), "%")
+
+print("异常原因统计：")
+
+print("存在重复冲突的记录：", df["has_conflict"].sum())
+
+print("存在非法判定的记录：", df["is_invalid"].sum())
+
+print(
+    "同时存在两种异常的记录：",
+    (df["has_conflict"] & df["is_invalid"]).sum()
+)
+
+normal_rate = normal_record_count / len(df) if len(df) > 0 else 0
+
+print(
+    "无异常数据比例：",
+    round(normal_rate * 100, 2),
+    "%"
+)
+
+print("\n========== 数据异常统计报告 ==========")
+
+print("原始记录数量：", len(df))
+print("存在异常的记录数量：", abnormal_count)
+
+print("异常记录覆盖率：", round(abnormal_rate * 100, 2), "%")
+
+print("无异常记录数量：", normal_record_count)
+print("无异常数据比例：", round(normal_rate * 100, 2), "%")
+
+print("重复冲突记录：", conflict_record_count)
+print("非法判定记录：", invalid_record_count)
+print("多重异常记录：", (df["has_conflict"] & df["is_invalid"]).sum())
+
+print("======================================")

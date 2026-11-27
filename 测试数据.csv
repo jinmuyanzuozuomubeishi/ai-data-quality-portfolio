@@ -1,0 +1,4 @@
+﻿sample_id,error_type,severity,decision
+d,事实错误,严重,退回
+e,无明显错误,轻微,通过
+d,事实错误,严重,合格
