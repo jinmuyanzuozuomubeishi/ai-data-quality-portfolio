@@ -133,14 +133,14 @@ df["has_conflict"] = (
 )
 
 df.loc[
-    df["has_conflict"],
-    "review_status"
-] = "待人工复核"
-
-df.loc[
     df["is_invalid"],
     "review_status"
 ] = "数据异常"
+
+df.loc[
+    df["has_conflict"],
+    "review_status"
+] = "待人工复核"
 
 print("复核状态：")
 print("异常标签：")
