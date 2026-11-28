@@ -1,139 +1,92 @@
-![AI Data Quality Tests](https://github.com/jinmuyanzuozuomubeishi/ai-data-quality-portfolio/actions/workflows/ci.yml/badge.svg)
+# Python 数据质量检查与规则评测项目
 
-# 基于Python的AI训练数据自动质检系统
+> 使用 Python 对业务 CSV、SQuAD JSON 和 UCI Bank Marketing CSV 进行规则化质量检查，并用合成样例验证规则边界。
 
 ## 项目简介
 
-本项目使用Python和Pandas开发，用于对AI训练数据进行自动化质量检查。
+本项目包含三个数据质检模块、自动化测试，以及对公开数据集开展的规则适配验证。检查范围包括字段结构、缺失表达、类别取值、数值边界、标注一致性和重复记录。
 
-系统支持数据完整性检查、重复样本检测、非法数据识别、质检结果冲突检测和人工复核清单导出，帮助提高训练数据质量管理效率。
+项目没有训练机器学习或大语言模型，也不评估模型准确率。公开数据扫描无异常只表示指定文件在列明规则下未触发问题，不代表真实企业数据质量或业务泛化能力。
+
+## 核心功能
+
+- **业务 CSV 质检**：检查非法判定、缺失样本 ID、重复样本 ID、判定冲突。综合函数 `detect_multiple_abnormalities(df)` 用于标记同时存在非法判定和判定冲突的记录，不代表汇总全部异常类型。
+- **SQuAD 2.0 JSON（R1–R5）**：检查问题 ID 唯一性、必需字段、不可回答标记与答案的一致性、答案位置边界、答案文本与上下文的精确匹配。
+- **Bank Marketing CSV（B1–B6）**：检查表结构、缺失表达、类别域、数值边界、特殊值及完全重复行。
+- **可追溯验证**：记录来源、固定版本、文件大小与 SHA-256，并以独立脚本复核公开数据统计。
+- **合成评测**：用 pytest 检查正常输入、规则边界和异常输入结构。
+
+## 项目结构
+
+~~~text
+.
+├── 1.py
+├── generate_mock_data.py
+├── quality_checker.py
+├── squad_quality_checker.py
+├── bank_quality_checker.py
+├── tests/
+│   ├── test_quality.py
+│   ├── test_evaluation_edges.py
+│   ├── test_squad_quality.py
+│   └── test_bank_quality.py
+├── .github/workflows/ci.yml
+├── evaluation_plan.md
+├── data_source_registry.md
+├── squad_evaluation_report.md
+├── bank_evaluation_report.md
+└── requirements.txt
+~~~
+
+`1.py` 保留原始业务 CSV 流程，`generate_mock_data.py` 用于生成模拟数据。原始公开数据文件默认保留在本地，不列入仓库结构。
+
+## 系统接口
+
+- `quality_checker.py`：`detect_invalid_decisions(df)`、`detect_missing_sample_ids(df)`、`detect_duplicate_samples(df)`、`detect_decision_conflicts(df)`。综合函数 `detect_multiple_abnormalities(df)` 汇总异常，不代表第五类独立异常。
+- `squad_quality_checker.py`：`run_squad_quality_checks(data)`，接收已解析的 JSON 数据对象。
+- `bank_quality_checker.py`：`run_bank_quality_checks(source)`，接收 CSV 文本或 `StringIO`；调用方负责读取文件内容后传入。
 
 ## 技术栈
 
 - Python 3.12
-- Pandas 3.1.1
-- NumPy 2.5.5
-- CSV 数据处理
-- PowerShell
-## 核心功能
+- pandas 3.1.1、NumPy 2.5.5
+- pytest 9.2.0、pytest-cov 7.1.0
+- Python 标准库：csv、json、hashlib、collections、decimal、io
 
-1. CSV训练数据读取与分析
-2. 数据缺失值检测
-3. 重复样本识别与统计
-4. 非法质检结果检测
-5. 重复样本质检冲突识别
-6. 自动标记待人工复核记录
-7. 数据质量指标统计
-8. 自动导出完整质检结果
-9. 自动导出人工复核清单
+完整依赖版本见 `requirements.txt`。
 
-## 运行方式
+## 数据来源与许可
 
-### 1. 进入项目目录
+- **SQuAD 2.0 开发集**：来自 [Stanford SQuAD 项目](https://rajpurkar.github.io/SQuAD-explorer/)，本项目验证官方 v2.0 开发集 `dev-v2.0.json`。数据集按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 分发。再分发时须按许可要求署名、链接许可、说明修改，并遵循相同方式共享条件。
+- **Bank Marketing**：来自 UCI Machine Learning Repository [Dataset 222](https://archive.ics.uci.edu/dataset/222/bank%2Bmarketing)，引用 DOI [10.24432/C5K306](https://doi.org/10.24432/C5K306)，数据集许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+- **合成盲测标签**：按预先设计的场景和规则制定，含 AI 辅助，不是外部真人独立标注的金标准，也不构成严格双盲评测。
+- 原始公开数据默认不提交到代码仓库。使用者应从官方来源获取数据，并核对版本、许可和 SHA-256。数据集许可不等于项目代码许可；本项目代码许可尚未确定。
 
-```powershell
-cd D:\tools\自动统计错误率
-```
+## 测试与覆盖率
 
-### 2. 运行程序
+- Bank 专项：43 项通过，146/146 statements，语句覆盖率 100%。
+- SQuAD 专项：34 项通过，语句覆盖率 97%（Task 412 修改 R2 前的 SQuAD 专项运行记录；本次未重新测量覆盖率）。
+- 完整项目回归：106 项通过，0 项失败（2026-11-28）。
+- CI 已配置在 push 和 pull request 时运行 `tests/`。当前 CI 覆盖率目标为 `quality_checker`；Bank 与 SQuAD 的覆盖率来自各自专项测试运行。
+- 语句覆盖率表示测试执行过相应语句，不代表所有逻辑和输入组合均已验证。
 
-```powershell
-.\.venv\Scripts\python.exe .\1.py
-```
+安装依赖并运行全套测试：
 
-### 3. 查看输出文件
+~~~powershell
+python -m pip install -r requirements.txt
+python -m pytest tests/ -v -p no:cacheprovider
+~~~
 
-程序运行后，在项目目录中查看：
+## 公开数据验证结果
 
-- 质检结果.csv
-- 人工复核清单.csv
+- **SQuAD 2.0 开发集**：35 篇文章、11,873 个问题、20,302 条答案记录。R1–R5 在该固定文件上均为 0 issues。各规则的 checked 统计单位不同，不能相加作为数据集总记录数。
+- **Bank Marketing**：45,211 条记录、17 个字段。B1–B6 在该固定文件上均为 0 issues；`unknown`、`pdays=-1` 和负余额均依照规则中的数据语义处理。
+- 以上结论仅适用于指定公开快照与所列规则，不是独立人工金标准评测或生产数据质量准确率。
 
+规则、版本、详细统计与限制见 `squad_evaluation_report.md` 和 `bank_evaluation_report.md`。当前数据来源、版本、许可及本地快照校验信息见 `data_source_registry.md`；后续数据版本变更时应同步更新登记记录。
 
-## 测试案例
+## 局限与后续计划
 
-> 注意：本项目使用模拟质检数据进行功能演示和自动化测试，
-> 不包含真实用户数据或商业业务数据。
+目前验证基于合成样例和两份公开数据快照，尚未使用经授权的企业数据验证。公开数据中的零异常只表示本项目已实现的规则未报告问题。缺少客户唯一标识也限制了对同一客户多次联系的判断。
 
-### 测试数据
-
-| 样本ID | 质检结果 | 预期处理 |
-|---|---|---|
-| d | 退回 | 待人工复核 |
-| e | 通过 | 正常 |
-| d | 通过 | 待人工复核 |
-
-### 测试结果
-
-- 原始记录数量：3
-- 冲突样本数量：1
-- 待人工复核记录数量：2
-- 排除冲突后的有效样本数量：1
-- 排除冲突后的通过率：100%
-- 可参与最终统计的数据比例：33.33%
-
-## 自动化测试
-
-项目使用 pytest 和 pytest-cov 进行自动化测试。
-
-### 测试结果
-
-- 自动化测试数量：24项
-- 测试通过数量：24项
-- 测试失败数量：0
-- 代码语句覆盖率：100%
-- 未覆盖语句：0
-
-### 运行测试
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_quality.py -v
-```
-
-### 查看代码覆盖率
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest --cov=quality_checker --cov-report=term-missing tests/
-```
-
-## 模拟数据集
-
-项目提供100条可复现的模拟 AI 训练数据，用于验证数据质量检查功能。
-
-### 数据组成
-
-| 数据场景 | 记录数量 |
-|---|---:|
-| 正常通过 | 60 |
-| 正常退回 | 20 |
-| 重复冲突（5对） | 10 |
-| 非法判定 | 5 |
-| 缺失样本 ID | 5 |
-| 总计 | 100 |
-
-### 数据质量验证
-
-- 非法判定识别：5条
-- 冲突记录识别：10条
-- 缺失样本 ID 识别：5条
-- 完全重复记录：0条
-- 固定随机种子：42
-- 数据生成结果可通过 SHA256 验证一致性
-
-### 生成方式
-
-使用项目中的 `generate_mock_data.py` 生成模拟数据：
-
-```powershell
-.\.venv\Scripts\python.exe .\generate_mock_data.py
-```
-
-生成文件：`扩展模拟数据_100条_v3.csv`
-
-该数据集为模拟数据，尚未经过真实业务数据验证。
-
-## 当前局限性与后续改进
-
-1. 当前使用模拟质检数据进行功能验证，尚未经过大规模真实业务数据测试。
-2. 当前通过样本ID识别重复记录，暂未实现复杂文本相似度去重。
-3. 当前冲突记录需要人工复核，尚未实现自动仲裁。
-4. 当前质量报告主要通过终端输出，后续可以增加Excel报告和可视化仪表盘。
+后续计划（尚未实现）：持续维护数据来源登记表、原始数据忽略规则及公开数据快照的版本和哈希记录；在明确授权、来源和独立标签的前提下增加业务样本验证；评估文本相似度、Excel 报告或可视化需求。

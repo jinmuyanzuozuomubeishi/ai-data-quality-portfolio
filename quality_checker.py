@@ -4,18 +4,27 @@ def detect_invalid_decisions(df):
 
 
 def detect_duplicate_samples(df):
-    return df["sample_id"].duplicated()
+    return (
+        df["sample_id"].notna()
+        & df["sample_id"].duplicated(keep=False)
+    )
 
 
 def detect_decision_conflicts(df):
+    valid_ids = df["sample_id"].notna()
+
     conflicts = (
-        df.groupby("sample_id", dropna=False)["decision"]
+        df.loc[valid_ids]
+        .groupby("sample_id")["decision"]
         .nunique()
     )
 
     conflict_ids = conflicts[conflicts > 1].index
 
-    return df["sample_id"].isin(conflict_ids)
+    return (
+        valid_ids
+        & df["sample_id"].isin(conflict_ids)
+    )
 
 
 def detect_multiple_abnormalities(df):

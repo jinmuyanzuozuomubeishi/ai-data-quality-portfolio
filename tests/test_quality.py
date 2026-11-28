@@ -43,7 +43,9 @@ def test_duplicate_sample():
 
     duplicate_mask = detect_duplicate_samples(df)
 
-    assert duplicate_mask.sum() == 1
+    assert duplicate_mask.sum() == 2
+    assert duplicate_mask.iloc[0]
+    assert not duplicate_mask.iloc[1]
     assert duplicate_mask.iloc[2]
 
 
@@ -195,8 +197,9 @@ def test_missing_id_with_conflict():
     conflict_mask = detect_decision_conflicts(df)
 
     assert missing_mask.sum() == 2
-    assert conflict_mask.sum() == 2
-    assert (missing_mask & conflict_mask).sum() == 2
+    assert conflict_mask.sum() == 0
+    assert not conflict_mask.any()
+    assert (missing_mask & conflict_mask).sum() == 0
 
 
 def test_missing_decision_is_invalid():

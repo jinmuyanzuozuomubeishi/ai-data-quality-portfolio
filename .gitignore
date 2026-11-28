@@ -16,3 +16,5 @@ htmlcov/
 # IDE files
 .vscode/
 .idea/
+# Original public datasets
+/data/raw/
