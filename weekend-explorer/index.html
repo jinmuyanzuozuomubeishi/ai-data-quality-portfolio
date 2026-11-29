@@ -321,6 +321,7 @@ footer { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-b
       <p id="teamStatus" role="status"></p>
       <button id="retryTeams" class="text-link" type="button" hidden>重新加载队伍</button>
       <button id="restoreTeams" class="text-link" type="button" hidden>恢复云端入队记录</button>
+      <button id="openAdmin" class="text-link" type="button">管理员</button>
       <div class="simple-grid" id="teamGrid"></div>
     </section>
     <section class="view-panel" id="view-footprints">
@@ -697,12 +698,13 @@ function renderTeams() {
       '</div></article>';
   }).join("");
 }
-async function teamApi(path = "", body) {
+async function teamApi(path = "", body, adminKey) {
   if (!visitor) {
     visitor = localStorage.getItem("weOnlineVisitor") || crypto.randomUUID();
     localStorage.setItem("weOnlineVisitor", visitor);
   }
   const headers = {"X-Weekend-Visitor": visitor};
+  if (adminKey) headers["X-Weekend-Admin"] = adminKey;
   const options = {headers, method:body ? "POST" : "GET", signal: AbortSignal.timeout(10000)};
   if (body) {
     headers["Content-Type"] = "application/json";
@@ -785,6 +787,77 @@ function leaveTeam(team) {
     }
     await refreshTeams();
   });
+}
+function openAdminLogin() {
+  openModal("管理员登录", '<form id="adminLogin">' +
+    '<label class="form-field">管理员密钥<input type="password" name="key" required autocomplete="current-password"></label>' +
+    '<button class="modal-submit" type="submit">登录</button><p class="modal-note" role="status"></p></form>');
+  $("adminLogin").onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector("button");
+    if (submit.disabled) return;
+    submit.disabled = true;
+    const key = form.elements.key.value.trim();
+    try {
+      const data = await teamApi("/admin", undefined, key);
+      if (!form.isConnected) return;
+      sessionStorage.setItem("weAdminKey", key);
+      showAdmin(data, key, 0);
+    } catch (error) {
+      form.querySelector("[role=status]").textContent = error.message;
+    } finally { submit.disabled = false; }
+  };
+}
+async function openAdmin(offset = 0) {
+  const key = sessionStorage.getItem("weAdminKey");
+  if (!key) return openAdminLogin();
+  openModal("队伍管理", '<p id="adminStatus" role="status">正在加载队伍…</p>');
+  const status = $("adminStatus");
+  try {
+    const data = await teamApi("/admin?offset=" + offset, undefined, key);
+    if (status.isConnected) showAdmin(data, key, offset);
+  } catch (error) {
+    if (!status.isConnected) return;
+    if (error.status === 403) {
+      sessionStorage.removeItem("weAdminKey");
+      openAdminLogin();
+    } else status.textContent = error.message;
+  }
+}
+function showAdmin(data, key, offset) {
+  openModal("队伍管理", '<div id="adminTeams">' + (!data.teams.length ? '<p>当前页没有队伍。</p>' : '') +
+    data.teams.map(team => '<div class="mini-team"><strong>' + esc(team.title) + '</strong><span>' +
+      esc(team.date) + ' · ' + esc(team.place) + ' · ' + esc(team.members) + ' 人</span>' +
+      '<button type="button" class="text-link remove-team" data-remove="' + esc(team.id) +
+      '" aria-label="删除队伍 ' + esc(team.title) + '">删除队伍</button></div>').join("") +
+    '<div class="team-actions">' +
+    (offset ? '<button class="text-link" type="button" data-offset="' + (offset - 50) + '">上一页</button>' : '') +
+    (data.hasMore ? '<button class="text-link" type="button" data-offset="' + (offset + 50) + '">下一页</button>' : '') +
+    '<button class="text-link" type="button" id="adminLogout">退出管理员</button></div></div>');
+  $("adminTeams").onclick = event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.id === "adminLogout") {
+      sessionStorage.removeItem("weAdminKey");
+      closeModal();
+      return;
+    }
+    if (button.dataset.offset) {
+      openAdmin(Number(button.dataset.offset));
+      return;
+    }
+    const team = data.teams.find(item => item.id === button.dataset.remove);
+    if (!team) return;
+    confirmTeamAction("删除「" + team.title + "」", "删除后，队伍和聊天记录将永久移除。", "确认删除队伍", async form => {
+      await teamApi("/admin/" + team.id, {}, key);
+      if (form.isConnected) {
+        toast("队伍已删除");
+        openAdmin(offset);
+      }
+      await refreshTeams();
+    });
+  };
 }
 async function manageTeam(team) {
   const path = "/" + team.id;
@@ -1133,6 +1206,7 @@ $("teamGrid").onclick = event => {
   actions[button.dataset.action](team);
 };
 $("retryTeams").onclick = refreshTeams;
+$("openAdmin").onclick = () => openAdmin();
 let restoreWindow;
 $("restoreTeams").onclick = () => {
   restoreWindow = window.open(apiOrigin + "/restore-membership", "weekend-membership", "popup,width=460,height=320");
