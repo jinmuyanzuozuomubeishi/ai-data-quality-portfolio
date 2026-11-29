@@ -494,7 +494,7 @@ const restaurants = {
   ]
 };
 const $ = id => document.getElementById(id);
-const model = { city: "镇江", category: "全部", budget: 100, companions: 0, order: 0, rain: null };
+const model = { city: "镇江", category: "全部", budget: 100, companions: 0, order: 0 };
 const storage = {
   teams: read("weTeams", teamsSeed),
   guides: read("weGuides", guidesSeed),
@@ -570,7 +570,6 @@ function labelledDate(iso) {
 async function fetchWeather() {
   const token = ++weatherRequest;
   const city = model.city;
-  model.rain = null;
   $("weatherTemp").hidden = true;
   $("weatherIcon").hidden = true;
   $("weatherDesc").textContent = city + "天气加载中";
@@ -591,7 +590,7 @@ async function fetchWeather() {
     const max = entries.map(i => daily.temperature_2m_max[i]).filter(Number.isFinite);
     const min = entries.map(i => daily.temperature_2m_min[i]).filter(Number.isFinite);
     const rain = entries.map(i => daily.precipitation_probability_max[i]).filter(Number.isFinite);
-    model.rain = rain.length ? Math.max(...rain) : null;
+    const rainProbability = rain.length ? Math.max(...rain) : null;
     $("weatherTemp").hidden = !Number.isFinite(current?.temperature_2m);
     $("weatherTemp").textContent = Number.isFinite(current?.temperature_2m) ? Math.round(current.temperature_2m) + "°C" : "";
     const label = weatherText(current?.weather_code);
@@ -599,7 +598,7 @@ async function fetchWeather() {
     $("weatherIcon").textContent = label;
     $("weatherIcon").hidden = !label;
     $("weatherMeta").textContent = max.length && min.length ? "周末 " + Math.round(Math.min(...min)) + "° 至 " + Math.round(Math.max(...max)) + "°C" : "周末预报暂无";
-    $("weatherTip").textContent = model.rain >= 60 ? "周末可能下雨，暂显示室内活动" : model.rain !== null ? "降水概率最高 " + model.rain + "%" : "";
+    $("weatherTip").textContent = rainProbability >= 60 ? "周末可能下雨（最高降水概率 " + rainProbability + "%）" : rainProbability !== null ? "降水概率最高 " + rainProbability + "%" : "";
   } catch {
     if (token !== weatherRequest) return;
     $("weatherDesc").textContent = city + "天气暂不可用";
@@ -613,8 +612,7 @@ function filtered() {
     const [min,max] = activity.people.match(/\d+/g).map(Number);
     return (model.category === "全部" || activity.cat === model.category)
       && activity.price <= cap
-      && (!model.companions || (model.companions >= min && model.companions <= (max ?? min)))
-      && (model.rain < 60 || !activity.outdoor);
+      && (!model.companions || (model.companions >= min && model.companions <= (max ?? min)));
   });
   const pivot = model.order % Math.max(1,list.length);
   return list.slice(pivot).concat(list.slice(0,pivot));
