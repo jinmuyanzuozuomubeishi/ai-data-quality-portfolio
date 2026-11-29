@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#f8f6ee">
 <meta name="description" content="按城市、兴趣和预算找周末活动和餐厅，安排一份可以分享的路线。">
 <title>周末去野 | Weekend Explorer</title>
+<link rel="canonical" href="https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/">
 <style>
 /* Hallmark · v2.0 · mode: redesign · redesign: restyle · genre: editorial · scope: app · theme: brand · signature: a live city guide */
 /* Critique: replaced the decorative orbit and stock-photo cards with the city, places, and a meal people can actually add. */
@@ -117,6 +118,12 @@ h3 { font-size: 1.08rem; line-height: 1.4; }
 .mini-team { border-top: 1px solid var(--line); padding: 8px 0; font-size: .875rem; }
 .mini-team:first-child { margin-top: 8px; }
 .mini-team span { display: block; color: var(--muted); }
+.team-actions { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.simple-card .remove-team { color: var(--rust); }
+.chat-log { min-height: 8rem; max-height: min(38dvh, 23rem); overflow-y: auto; padding: 12px; border: 1px solid var(--line); border-radius: 3px; overflow-wrap: anywhere; }
+.chat-log p { margin: 0 0 8px; }
+.chat-log time { color: var(--muted); font-size: .875rem; }
+.chat-body { white-space: pre-wrap; }
 .empty-state, .footprint-empty { grid-column: 1 / -1; padding: 16px; border: 1px solid var(--line); color: var(--muted); }
 .empty-state p, .footprint-empty p { margin: 8px 0; }
 .meal-section { margin-top: 32px; scroll-margin-top: 20px; }
@@ -285,7 +292,7 @@ footer { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-b
             <button type="button" id="sidePlan" class="btn-primary">生成我的路线</button>
           </div>
           <div class="side-card">
-            <h3 class="side-title">组队示例</h3>
+            <h3 class="side-title">在线组队</h3>
             <div id="miniTeams"></div>
             <button type="button" class="text-link" id="seeAllTeams">查看组队</button>
           </div>
@@ -310,7 +317,10 @@ footer { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-b
     </section>
 
     <section class="view-panel" id="view-teams">
-      <div class="section-head"><div><h2>周末组队</h2><p>示例队伍与本机保存的组队记录。</p></div><button type="button" class="btn-primary" id="createTeamBtn">发起组队</button></div>
+      <div class="section-head"><div><h2>周末组队</h2><p>发起或加入队伍，进聊天室约时间和集合点。</p></div><button type="button" class="btn-primary" id="createTeamBtn">发起组队</button></div>
+      <p id="teamStatus" role="status"></p>
+      <button id="retryTeams" class="text-link" type="button" hidden>重新加载队伍</button>
+      <button id="restoreTeams" class="text-link" type="button" hidden>恢复云端入队记录</button>
       <div class="simple-grid" id="teamGrid"></div>
     </section>
     <section class="view-panel" id="view-footprints">
@@ -374,11 +384,6 @@ const cityData={
 {id:45,title:"良渚博物院看展",place:"良渚博物院周边",cat:"展览艺术",price:0,time:"2 小时",people:"1–3 人",desc:"预留两个小时，提前查预约与开放时间。",outdoor:false,tip:"预约与开放时间请核实"},
 {id:46,title:"钱江新城看夜景",place:"城市阳台",cat:"城市漫步",price:0,time:"1.5 小时",people:"1–4 人",desc:"去城市阳台沿江走走，等两岸亮灯。",outdoor:true,tip:"适合天气晴朗的夜晚"}
 ]};
-const teamsSeed=[
-{id:101,title:"周六去焦山吹吹风",place:"焦山风景区",date:"周六 09:30",members:2,max:5,emoji:"🌿",tag:"自然户外",note:"轻松徒步，不赶时间，欢迎新朋友"},
-{id:102,title:"西津渡 Citywalk 拍照",place:"西津渡历史文化街区",date:"周六 15:00",members:3,max:4,emoji:"📷",tag:"城市漫步",note:"边走边拍，找街角好看的光"},
-{id:103,title:"周日博物馆看展",place:"镇江博物馆",date:"周日 13:30",members:1,max:3,emoji:"🖼️",tag:"展览艺术",note:"看展后一起喝杯咖啡"}
-];
 const guidesSeed=[
 {title:"镇江半日 Citywalk：从西津渡到江边",desc:"一条不赶时间的老城路线，适合第一次来镇江，也适合重新认识这座城市。",steps:"西津渡 → 伯先公园 → 长江路",time:"约 3 小时",budget:"¥0–60",emoji:"🏮",author:"周末去野（示例）"},
 {title:"一个人的周末：博物馆与咖啡",desc:"把展览、散步和一杯咖啡安排在同一个下午。",steps:"镇江博物馆 → 城市漫步 → 咖啡馆",time:"约 3 小时",budget:"¥30–80",emoji:"☕",author:"周末去野（示例）"},
@@ -496,14 +501,18 @@ const restaurants = {
 const $ = id => document.getElementById(id);
 const model = { city: "镇江", category: "全部", budget: 100, companions: 0, order: 0 };
 const storage = {
-  teams: read("weTeams", teamsSeed),
   guides: read("weGuides", guidesSeed),
   checkins: read("weCheckins", []),
   favorites: read("weFavorites", []),
-  joined: read("weJoined", []),
   meals: read("weMeals", {})
 };
-const saveKeys = {teams:"weTeams", guides:"weGuides", checkins:"weCheckins", favorites:"weFavorites", joined:"weJoined", meals:"weMeals"};
+const saveKeys = {guides:"weGuides", checkins:"weCheckins", favorites:"weFavorites", meals:"weMeals"};
+let teams = [];
+let teamsRequest = 0;
+let visitor;
+let chatTimer;
+const pagesUrl = new URL("https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/");
+const apiOrigin = location.origin === pagesUrl.origin ? "https://weekend-explorer-rooms.proud-deer-2392.chatgpt.site" : "";
 const categories = [...$("categoryChips").querySelectorAll("button")];
 const panels = [...document.querySelectorAll(".view-panel")];
 const nav = [...document.querySelectorAll(".nav button")];
@@ -670,29 +679,221 @@ function updateCity() {
 }
 
 function renderMiniTeams() {
-  $("miniTeams").innerHTML = storage.teams.filter(team => teamsSeed.some(example => example.id === team.id)).slice(0,3).map(team =>
+  $("miniTeams").innerHTML = teams.slice(0,3).map(team =>
     '<div class="mini-team"><strong>' + esc(team.title) + '</strong><span>' + esc(team.date) + '，' + esc(team.place) +
     '</span></div>').join("");
 }
 function renderTeams() {
-  $("teamGrid").innerHTML = storage.teams.map(x => {
-    const joined = storage.joined.includes(x.id);
-    return '<article class="simple-card"><p class="activity-cat">' + esc(x.tag) + '</p><h3>' + esc(x.title) +
+  $("teamGrid").innerHTML = teams.map(x => {
+    const action = x.joined ? "chat" : "join";
+    return '<article class="simple-card"><h3>' + esc(x.title) +
       '</h3><p>' + esc(x.place) + '<br>' + esc(x.date) + '<br>' + esc(x.note) +
       '</p><p class="record-meta">已加入 ' + esc(x.members) + ' / ' + esc(x.max) + ' 人</p>' +
-      '<button type="button" data-join="' + esc(x.id) + '"' + (joined || x.members >= x.max ? " disabled" : "") + '>' +
-      (joined ? "已加入" : x.members >= x.max ? "已满员" : "加入队伍") + '</button></article>';
+      '<div class="team-actions"><button type="button" data-team="' + esc(x.id) + '" data-action="' + action + '"' +
+      (!x.joined && x.members >= x.max ? " disabled" : "") + '>' +
+      (x.joined ? "进入聊天室" : x.members >= x.max ? "已满员" : "加入队伍") + '</button>' +
+      (x.joined ? '<button type="button" data-team="' + esc(x.id) + '" data-action="leave">退出队伍</button>' : '') +
+      (x.owned ? '<button type="button" data-team="' + esc(x.id) + '" data-action="manage">管理队伍</button>' : '') +
+      '</div></article>';
   }).join("");
 }
-function joinTeam(id) {
-  const team = storage.teams.find(item => item.id === id);
-  if (!team || storage.joined.includes(id) || team.members >= team.max) return;
-  team.members++;
-  storage.joined.push(id);
-  save("teams");
-  save("joined");
-  renderTeams();
-  toast("已保存到本机的组队记录");
+async function teamApi(path = "", body) {
+  if (!visitor) {
+    visitor = localStorage.getItem("weOnlineVisitor") || crypto.randomUUID();
+    localStorage.setItem("weOnlineVisitor", visitor);
+  }
+  const headers = {"X-Weekend-Visitor": visitor};
+  const options = {headers, method:body ? "POST" : "GET", signal: AbortSignal.timeout(10000)};
+  if (body) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  let response;
+  try { response = await fetch(apiOrigin + "/api/teams" + path, options); }
+  catch { throw new Error("连接不上组队服务，请稍后重试。"); }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data === null) {
+    const error = new Error(data?.error || "组队服务暂不可用，请稍后重试。");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+async function refreshTeams() {
+  const request = ++teamsRequest;
+  try {
+    const data = await teamApi();
+    if (request !== teamsRequest) return;
+    if (JSON.stringify(data) !== JSON.stringify(teams)) {
+      teams = data;
+      renderTeams();
+      renderMiniTeams();
+    }
+    $("teamStatus").textContent = teams.length ? "" : "还没有队伍，发起一支吧。";
+    $("retryTeams").hidden = true;
+    $("restoreTeams").hidden = !apiOrigin || teams.some(team => team.joined) || !!localStorage.getItem("weOnlineRestored");
+  } catch {
+    if (request !== teamsRequest) return;
+    $("teamStatus").textContent = "暂时无法连接组队服务。";
+    $("retryTeams").hidden = false;
+  }
+}
+function joinTeam(team) {
+  openModal("加入「" + team.title + "」", '<form id="joinForm">' + nicknameField +
+    '<button class="modal-submit" type="submit">加入并进入聊天室</button><p class="modal-note" role="status"></p></form>');
+  $("joinForm").onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector("button");
+    submit.disabled = true;
+    try {
+      await teamApi("/" + team.id + "/join", {name:new FormData(form).get("name")});
+      refreshTeams();
+      if (form.isConnected) openChat(team);
+    } catch (error) {
+      form.querySelector("[role=status]").textContent = error.message;
+      submit.disabled = false;
+      refreshTeams();
+    }
+  };
+}
+function confirmTeamAction(title, detail, label, execute) {
+  openModal(title, '<form id="teamActionForm"><p class="detail-copy">' + esc(detail) + '</p>' +
+    '<button class="modal-submit" type="submit">' + esc(label) + '</button><p class="modal-note" role="status"></p></form>');
+  $("teamActionForm").onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector("button");
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      await execute(form);
+    } catch (error) {
+      form.querySelector("[role=status]").textContent = error.message;
+      submit.disabled = false;
+      refreshTeams();
+    }
+  };
+}
+function leaveTeam(team) {
+  confirmTeamAction("退出「" + team.title + "」", "最后一位成员退出后，队伍和聊天记录会移除。", "确认退出队伍", async form => {
+    await teamApi("/" + team.id + "/leave", {});
+    if (form.isConnected) {
+      closeModal();
+      $("createTeamBtn").focus();
+      toast("已退出队伍");
+    }
+    await refreshTeams();
+  });
+}
+async function manageTeam(team) {
+  const path = "/" + team.id;
+  openModal("管理「" + team.title + "」", '<div id="teamRoster" role="status">正在加载成员…</div>');
+  const roster = $("teamRoster");
+  try {
+    const members = await teamApi(path + "/manage");
+    if (!roster.isConnected) return;
+    roster.innerHTML = members.map(member => '<div class="mini-team team-actions"><strong>' +
+      esc(member.name) + (member.self ? '（我）' : '') + '</strong>' +
+      (member.self ? '' : '<button type="button" class="text-link" data-member="' + esc(member.id) +
+        '" aria-label="移除 ' + esc(member.name) + '">移除</button>') + '</div>').join("") +
+      '<button type="button" class="text-link remove-team" id="dissolveTeam">解散队伍</button>';
+    roster.onclick = event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.id === "dissolveTeam") {
+        confirmTeamAction("解散「" + team.title + "」", "解散后，队伍和聊天记录将永久移除。", "确认解散队伍", async form => {
+          await teamApi(path + "/dissolve", {});
+          if (form.isConnected) {
+            closeModal();
+            $("createTeamBtn").focus();
+            toast("队伍已解散");
+          }
+          await refreshTeams();
+        });
+        return;
+      }
+      const member = members.find(item => String(item.id) === button.dataset.member);
+      if (!member) return;
+      confirmTeamAction("移除「" + member.name + "」", "这位成员将退出聊天室，此浏览器无法重新加入。", "确认移除成员", async form => {
+        await teamApi(path + "/remove", {member:member.id});
+        if (form.isConnected) {
+          toast("成员已移除");
+          manageTeam(team);
+        }
+        await refreshTeams();
+      });
+    };
+  } catch (error) { roster.textContent = error.message; }
+}
+function openChat(team) {
+  openModal(team.title + " · 队伍聊天", '<div id="chatLog" class="chat-log" role="log" aria-label="队伍消息" tabindex="0"></div>' +
+    '<p id="chatStatus" class="modal-note" role="status">正在连接…</p><form id="chatForm">' +
+    '<label class="form-field">消息<textarea name="message" rows="2" required maxlength="500"></textarea></label>' +
+    '<button class="modal-submit" type="submit">发送</button><p class="modal-note" role="status"></p></form>');
+  const form = $("chatForm");
+  const log = $("chatLog");
+  const status = $("chatStatus");
+  const path = "/" + team.id + "/messages";
+  let lastId;
+  let loading = false;
+  let pending;
+  function endChat(code) {
+    if (!form.isConnected || form.hidden) return;
+    clearInterval(chatTimer);
+    log.replaceChildren();
+    log.hidden = form.hidden = true;
+    status.textContent = code === 404 ? "队伍已关闭，聊天室已关闭。" : "你已离队，聊天室已关闭。";
+    $("closeM").focus();
+    refreshTeams();
+  }
+  async function refreshChat() {
+    if (loading || !form.isConnected) return;
+    loading = true;
+    try {
+      const messages = await teamApi(path);
+      if (!form.isConnected) return;
+      status.textContent = messages.length ? "" : "还没有消息，打个招呼吧。";
+      if (lastId !== messages.at(-1)?.id) {
+        const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+        lastId = messages.at(-1)?.id;
+        log.innerHTML = messages.map(message => {
+          const time = new Date(message.created);
+          return '<p><strong>' + esc(message.name) + (message.mine ? '（我）' : '') + '</strong> <time datetime="' +
+            time.toISOString() + '">' + esc(time.toLocaleString('zh-CN')) + '</time><br><span class="chat-body">' +
+            esc(message.body) + '</span></p>';
+        }).join("");
+        if (atBottom) log.scrollTop = log.scrollHeight;
+      }
+    } catch (error) {
+      if ([403,404].includes(error.status)) endChat(error.status);
+      else status.textContent = "消息连接中断，正在重试。";
+    } finally { loading = false; }
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const input = form.elements.message;
+    const body = input.value.trim();
+    if (!body) return;
+    const submit = form.querySelector("button");
+    const feedback = form.querySelector("[role=status]");
+    if (submit.disabled) return;
+    input.readOnly = submit.disabled = true;
+    if (pending?.body !== body) pending = {body, nonce:crypto.randomUUID()};
+    try {
+      await teamApi(path, pending);
+      pending = undefined;
+      input.value = "";
+      feedback.textContent = "";
+      refreshChat();
+    } catch (error) {
+      if ([403,404].includes(error.status)) endChat(error.status);
+      else feedback.textContent = error.message;
+    }
+    finally { input.readOnly = submit.disabled = false; }
+  };
+  refreshChat();
+  chatTimer = setInterval(refreshChat, 3000);
 }
 function renderFootprints() {
   const element = $("footprintList");
@@ -710,6 +911,7 @@ function renderGuides() {
 }
 
 function openModal(title, content) {
+  clearInterval(chatTimer);
   if (!$("modalBackdrop").classList.contains("open")) modalOrigin = document.activeElement;
   dialog.innerHTML = '<div class="modal-head"><h2 id="dialogTitle">' + esc(title) +
     '</h2><button class="close-modal" type="button" id="closeM" aria-label="关闭">×</button></div>' + content;
@@ -719,6 +921,8 @@ function openModal(title, content) {
   $("closeM").focus();
 }
 function closeModal() {
+  clearInterval(chatTimer);
+  dialog.replaceChildren();
   $("modalBackdrop").classList.remove("open");
   document.body.classList.remove("modal-open");
   if (modalOrigin?.isConnected) modalOrigin.focus();
@@ -734,21 +938,34 @@ function showDetail(id) {
     '<a class="button-link" id="detailMap" href="' + esc(mapSearch(item.place)) + '" target="_blank" rel="noopener noreferrer">高德地图</a></div>');
   $("detailTeam").onclick = () => openTeamModal(id);
 }
+const nicknameField = '<label class="form-field">聊天昵称<input name="name" required maxlength="20"></label>';
 function openTeamModal(id) {
   const item = currentActivities().find(activity => activity.id === id);
   openModal("发起组队", '<form id="teamForm">' +
     '<label class="form-field">队伍名称<input name="title" required maxlength="30" value="' + esc(item?.title) + '"></label>' +
-    '<label class="form-field">目的地<input name="place" required value="' + esc(item?.place) + '"></label>' +
-    '<label class="form-field">出发时间<input name="date" required placeholder="例如：周六 14:00"></label>' +
+    '<label class="form-field">目的地<input name="place" maxlength="80" required value="' + esc(item?.place) + '"></label>' +
+    '<label class="form-field">出发时间<input name="date" maxlength="40" required placeholder="例如：周六 14:00"></label>' +
     '<label class="form-field">人数上限<select name="max"><option value="3">3 人</option><option value="4" selected>4 人</option><option value="5">5 人</option><option value="6">6 人</option></select></label>' +
-    '<label class="form-field">活动说明<textarea name="note" placeholder="可写集合点或路线安排"></textarea></label>' +
-    '<button class="modal-submit" type="submit">保存组队</button><p class="modal-note">队伍信息保存在当前浏览器。</p></form>');
-  $("teamForm").onsubmit = event => {
+    '<label class="form-field">活动说明<textarea name="note" maxlength="500" placeholder="可写集合点或路线安排"></textarea></label>' +
+    nicknameField + '<button class="modal-submit" type="submit">发布组队</button><p class="modal-note" role="status"></p></form>');
+  const teamId = crypto.randomUUID();
+  $("teamForm").onsubmit = async event => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    storage.teams.unshift({id:Date.now(),title:form.get("title"),place:form.get("place"),date:form.get("date"),
-      members:1,max:Number(form.get("max")),tag:"我发起的队伍",note:form.get("note")});
-    save("teams"); renderTeams(); renderMiniTeams(); closeModal(); toast("组队记录已保存");
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    const submit = form.querySelector("button");
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      const {id} = await teamApi("", {...data, id:teamId, max:Number(data.max)});
+      if (form.isConnected) {
+        selectView("teams");
+        openChat({id, title:data.title.trim()});
+      } else refreshTeams();
+    } catch (error) {
+      form.querySelector("[role=status]").textContent = error.message;
+      submit.disabled = false;
+    }
   };
 }
 function quickCheckin() {
@@ -814,6 +1031,7 @@ function selectView(view, scroll = true) {
     else button.removeAttribute("aria-current");
   });
   if (scroll) window.scrollTo({top:0});
+  if (view === "teams") refreshTeams();
 }
 function setCategory(category) {
   model.category = category;
@@ -908,9 +1126,33 @@ $("activityGrid").onclick = event => {
   }
 };
 $("teamGrid").onclick = event => {
-  const button = event.target.closest("button[data-join]");
-  if (button) joinTeam(Number(button.dataset.join));
+  const button = event.target.closest("button[data-team]");
+  const team = teams.find(item => item.id === button?.dataset.team);
+  if (!team) return;
+  const actions = {chat:openChat, join:joinTeam, leave:leaveTeam, manage:manageTeam};
+  actions[button.dataset.action](team);
 };
+$("retryTeams").onclick = refreshTeams;
+let restoreWindow;
+$("restoreTeams").onclick = () => {
+  restoreWindow = window.open(apiOrigin + "/restore-membership", "weekend-membership", "popup,width=460,height=320");
+  if (!restoreWindow) toast("请允许弹窗后重试");
+};
+window.addEventListener("message", event => {
+  if (!restoreWindow || event.source !== restoreWindow || event.origin !== apiOrigin || event.data?.type !== "weekend-visitor") return;
+  restoreWindow = null;
+  const previous = event.data?.visitor;
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(previous ?? "")) {
+    toast("这个浏览器里没有之前的入队记录");
+    return;
+  }
+  if (teams.some(team => team.joined)) return;
+  visitor = previous;
+  localStorage.setItem("weOnlineVisitor", visitor);
+  localStorage.setItem("weOnlineRestored", "1");
+  refreshTeams();
+  toast("已恢复之前的入队记录");
+});
 $("guideGrid").onclick = event => {
   const button = event.target.closest("button[data-guide]");
   if (button) shareGuide(storage.guides[Number(button.dataset.guide)]);
@@ -940,7 +1182,10 @@ document.addEventListener("keydown", event => {
 });
 
 $("weekendDate").textContent = "周末 " + weekendDates().map(labelledDate).join(" 至 ");
-renderMiniTeams(); renderTeams(); renderGuides(); renderFootprints(); updateCity();
+refreshTeams(); renderGuides(); renderFootprints(); updateCity();
+setInterval(() => {
+  if (!document.hidden && $("view-teams").classList.contains("active")) refreshTeams();
+}, 10000);
 
 })();
 </script>
