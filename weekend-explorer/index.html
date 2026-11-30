@@ -104,6 +104,8 @@ h3 { font-size: 1.08rem; line-height: 1.4; }
 .activity-cat { font-weight: 700; }
 .card-place { margin-top: 4px; }
 .card-meta { display: flex; gap: 4px 12px; align-items: baseline; flex-wrap: wrap; }
+.activity-evidence { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; color: var(--muted); font-size: .875rem; }
+.activity-evidence a { display: inline-flex; align-items: center; min-height: 40px; color: var(--owner); text-decoration: underline; text-underline-offset: .18em; }
 .price { color: var(--rust); font-weight: 700; white-space: nowrap; }
 .heart, .text-link, .card-actions button, .simple-card button, .guide-card button { background: transparent; border: 0; padding: 0; color: var(--owner); min-height: 40px; font-weight: 700; text-decoration: underline; text-underline-offset: .22em; font-size: .9375rem; }
 .heart { padding: 4px 8px; font-size: .875rem; text-decoration: none; border: 1px solid transparent; }
@@ -372,12 +374,9 @@ const cityData={
 {id:26,title:"苏州老城喝咖啡",place:"苏州老城咖啡街区",cat:"市集美食",price:40,time:"1.5 小时",people:"1–2 人",desc:"逛完老城，找间咖啡馆坐一会儿。",outdoor:false,tip:"适合慢节奏约会"}
 ],
 "上海":[
-{id:31,title:"武康路散步",place:"武康路历史风貌区",cat:"城市漫步",price:0,time:"2 小时",people:"1–4 人",desc:"沿梧桐街走一段，看看街角老建筑。",outdoor:true,tip:"建议步行探索"},
-{id:32,title:"西岸美术馆看展",place:"西岸艺术中心",cat:"展览艺术",price:80,time:"2 小时",people:"1–3 人",desc:"出发前先查当期展览和票务。",outdoor:false,tip:"展览票务请查看官方信息"},
-{id:33,title:"徐汇滨江慢跑",place:"徐汇滨江",cat:"自然户外",price:0,time:"1.5 小时",people:"1–4 人",desc:"沿江走跑都可以，留意日落时间。",outdoor:true,tip:"留意天气和日落时间"},
-{id:34,title:"逛周末市集（示例）",place:"城市创意园区（示例）",cat:"市集美食",price:60,time:"2 小时",people:"2–5 人",desc:"可先查创意园区当周活动。",outdoor:false,tip:"市集日期以主办方公告为准"},
-{id:35,title:"佘山徒步",place:"佘山国家森林公园",cat:"自然户外",price:0,time:"3 小时",people:"2–5 人",desc:"上山走一段林间步道，留意开放安排。",outdoor:true,tip:"确认园区开放和步道情况"},
-{id:36,title:"听现场演出（示例）",place:"演出空间（示例）",cat:"演出活动",price:120,time:"2 小时",people:"2–4 人",desc:"按当周演出排期挑一场。",outdoor:false,tip:"演出阵容与票务请以官方为准"}
+{id:31,title:"武康路—安福路街区漫步",place:"徐汇区衡复历史文化风貌区",cat:"城市漫步",price:0,time:"2 小时",people:"1–4 人",desc:"从武康路淮海中路一带向北走到安福路、乌鲁木齐路，街区步行段约 1.5 公里。",outdoor:true,tip:"此预算只计步行体验，不含交通与沿街消费；出发前查看现场施工和交通信息。",verifiedAt:"2026-11-30",sources:[["上海市政府：街区介绍","https://www.shanghai.gov.cn/citywalk/20260625/3492b1b945c146fc96c4585d7b04f00d.html"]]},
+{id:32,title:"西岸美术馆看展｜计算万千世界",place:"徐汇区龙腾大道 2600 号",cat:"展览艺术",price:100,time:"2 小时",people:"1–3 人",desc:"西岸美术馆当前展览，展出数字创作相关作品与档案；展期至 2027 年 2 月 14 日。",outdoor:false,tip:"周二至周日 11:00–18:00，周一闭馆，17:00 停止入场。票价参考 ¥100；购票和当日安排以场馆官方页面为准。",verifiedAt:"2026-11-30",validRange:"展期 2026-09-24 至 2027-02-14",sources:[["西岸美术馆：展览信息","https://wbmshanghai.com/zh-hans/article/1830-article-computer-worlds"],["西岸美术馆：开放与交通","https://wbmshanghai.com/zh-hans/page/visit"],["上观新闻：票价参考","https://www.jfdaily.com/sgh/detail?id=4062833"]]},
+{id:33,title:"徐汇滨江散步或慢跑",place:"徐汇滨江（约 11.4 公里滨水公共空间）",cat:"自然户外",price:0,time:"1.5 小时",people:"1–4 人",desc:"沿公共滨水步道选一段散步或慢跑，公园和运动场地分布在沿线。",outdoor:true,tip:"预算只计步行或慢跑体验，不含交通、餐饮和沿线消费；出发前用地图确认入口及施工信息。",verifiedAt:"2026-11-30",sources:[["上海市政府：徐汇滨江公共空间","https://www.shanghai.gov.cn/nw15343/20260923/1fe30fe4e6194afbbacdf1b40179f159.html?siteId=1"]]}
 ],
 "杭州":[
 {id:41,title:"西湖苏堤散步",place:"西湖风景名胜区",cat:"自然户外",price:0,time:"2 小时",people:"1–4 人",desc:"从湖边走一段苏堤，清晨或傍晚出发。",outdoor:true,tip:"清晨或傍晚更惬意"},
@@ -828,8 +827,15 @@ function renderActivities() {
       (saved ? "已收藏" : "收藏") + '</button></div><h3>' + esc(x.title) +
       '</h3><div class="card-place">' + esc(x.place) + '</div><p>' + esc(x.desc) +
       '</p><div class="card-meta"><span class="price">' + estimate(x.price) + '</span><span>' + esc(x.time) + '</span><span>' + esc(x.people) +
-      '</span></div><div class="card-actions"><button data-detail="' + x.id + '">查看详情</button><button data-team-from="' + x.id + '">找搭子</button></div></article>';
+      '</span></div>' + activityEvidence(x) + '<div class="card-actions"><button data-detail="' + x.id + '">查看详情</button><button data-team-from="' + x.id + '">找搭子</button></div></article>';
   }).join("") : '<div class="empty-state">没有符合当前条件的活动。可以调整兴趣、预算或同行人数。</div>';
+}
+function activityEvidence(item) {
+  if (!item.verifiedAt) return "";
+  const sources = (item.sources || []).map(([label,url]) => '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>').join("");
+  return '<div class="activity-evidence"><span>最近核验：' + esc(item.verifiedAt) + '</span>' +
+    (item.validRange ? '<span>' + esc(item.validRange) + '</span>' : '') +
+    (sources ? '<span>来源：' + sources + '</span>' : '') + '</div>';
 }
 function renderMeals() {
   const selected = currentMeal();
@@ -1198,7 +1204,7 @@ function showDetail(id) {
   openModal(item.title,
     '<div class="detail-stats"><span>' + esc(item.place) + '</span><span>' + esc(item.time) + '</span><span>' + estimate(item.price) +
     '</span></div><p class="detail-copy">' + esc(item.desc) + '</p><p class="modal-note">' + esc(item.tip) +
-    '。开放、预约和票务以场馆或主办方为准。</p><div class="detail-actions"><button type="button" class="btn-primary" id="detailTeam">找搭子</button>' +
+    '</p>' + activityEvidence(item) + '<p class="modal-note">开放、预约和票务以场馆或主办方当日信息为准。</p><div class="detail-actions"><button type="button" class="btn-primary" id="detailTeam">找搭子</button>' +
     '<a class="button-link" id="detailMap" href="' + esc(mapSearch(item.place)) + '" target="_blank" rel="noopener noreferrer">高德地图</a></div>');
   $("detailTeam").onclick = () => openTeamModal(id);
 }
