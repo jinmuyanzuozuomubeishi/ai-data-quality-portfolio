@@ -325,6 +325,7 @@ footer { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-b
       <div class="simple-grid" id="teamGrid"></div>
     </section>
     <section class="view-panel" id="view-footprints">
+      <div class="team-actions"><button id="createRecovery" class="text-link" type="button">生成恢复码</button><button id="useRecovery" class="text-link" type="button">使用恢复码</button></div>
       <div class="section-head"><h2>我的足迹</h2><button type="button" class="btn-primary" id="quickCheckin">新增打卡</button></div>
       <div id="footprintList"></div>
     </section>
@@ -539,21 +540,35 @@ function save(key) {
 }
 let profileWriting = false;
 let profileChanged = false;
-async function profileApi(method = "GET", body) {
+let profileVersion = Number(localStorage.getItem("weProfileVersion") ?? 0);
+async function profileApi(method = "GET", body, path = "", token = localStorage.getItem("weProfileToken")) {
   if (!visitor) {
     visitor = localStorage.getItem("weOnlineVisitor") || crypto.randomUUID();
     localStorage.setItem("weOnlineVisitor", visitor);
   }
   const headers = {"X-Weekend-Visitor": visitor};
+  if (token) headers["X-Weekend-Profile"] = token;
   const options = {method, headers, signal: AbortSignal.timeout(10000)};
   if (body) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
-  const response = await fetch(apiOrigin + "/api/profile", options);
+  const response = await fetch(apiOrigin + "/api/profile" + path, options);
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || "云端记录暂不可用。");
   return data;
+}
+function profileData() {
+  return {favorites:storage.favorites, checkins:storage.checkins, guides:storage.guides};
+}
+function applyProfile(cloud) {
+  profileVersion = cloud.version;
+  localStorage.setItem("weProfileVersion", String(cloud.version));
+  storage.favorites = cloud.favorites;
+  storage.checkins = cloud.checkins;
+  storage.guides = cloud.guides.length ? cloud.guides : guidesSeed;
+  for (const key of Object.keys(profileData())) localStorage.setItem(saveKeys[key], JSON.stringify(storage[key]));
+  renderActivities(); renderFootprints(); renderGuides();
 }
 async function syncProfile() {
   profileChanged = true;
@@ -562,10 +577,12 @@ async function syncProfile() {
   try {
     while (profileChanged) {
       profileChanged = false;
-      await profileApi("PUT", {favorites:storage.favorites, checkins:storage.checkins, guides:storage.guides});
+      const saved = await profileApi("PUT", {...profileData(), version:profileVersion});
+      profileVersion = saved.version;
+      localStorage.setItem("weProfileVersion", String(saved.version));
     }
     localStorage.removeItem("weProfilePending");
-  } catch { toast("记录已保存在本机，重新打开页面或联网后会重试同步"); }
+  } catch (error) { toast(error.message || "记录已保存在本机，联网后会重试同步"); }
   finally { profileWriting = false; }
 }
 async function loadProfile() {
@@ -574,20 +591,52 @@ async function loadProfile() {
     const cloud = await profileApi();
     if (localStorage.getItem("weProfilePending") || profileWriting) return;
     const hasLocal = storage.favorites.length || storage.checkins.length || JSON.stringify(storage.guides) !== JSON.stringify(guidesSeed);
+    profileVersion = cloud.version;
+    localStorage.setItem("weProfileVersion", String(cloud.version));
     if (!cloud.favorites.length && !cloud.checkins.length && !cloud.guides.length && hasLocal) {
       syncProfile();
       return;
     }
-    storage.favorites = cloud.favorites;
-    storage.checkins = cloud.checkins;
-    storage.guides = cloud.guides.length ? cloud.guides : guidesSeed;
-    localStorage.setItem(saveKeys.favorites, JSON.stringify(storage.favorites));
-    localStorage.setItem(saveKeys.checkins, JSON.stringify(storage.checkins));
-    localStorage.setItem(saveKeys.guides, JSON.stringify(storage.guides));
-    renderActivities(); renderFootprints(); renderGuides();
+    applyProfile(cloud);
   } catch { toast("云端记录暂不可用，当前仍可继续操作"); }
 }
 window.addEventListener("online", loadProfile);
+$("createRecovery").onclick = async () => {
+  try {
+    if (profileWriting) return toast("请等当前同步完成后重试");
+    if (localStorage.getItem("weProfilePending")) await syncProfile();
+    if (localStorage.getItem("weProfilePending")) return;
+    const {code} = await profileApi("POST", {}, "/recovery");
+    openModal("保存恢复码", '<p>请复制并妥善保存。重新生成后，旧码会失效。</p><label class="form-field">恢复码<input readonly value="' + esc(code) + '"></label>');
+  } catch (error) { toast(error.message); }
+};
+$("useRecovery").onclick = () => {
+  openModal("使用恢复码", '<form id="recoverProfile"><label class="form-field">恢复码<input name="code" required autocomplete="off"></label><p>恢复后，本设备已有的收藏、打卡和攻略会合并到恢复的云端记录。</p><button class="modal-submit" type="submit">确认恢复并合并</button><p role="status"></p></form>');
+  $("recoverProfile").onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button");
+    if (button.disabled || profileWriting) return;
+    button.disabled = true;
+    try {
+      const {token} = await profileApi("POST", {code:form.elements.code.value.trim()}, "/redeem");
+      const cloud = await profileApi("GET", undefined, "", token);
+      const local = profileData();
+      const merged = {};
+      for (const key of Object.keys(local)) {
+        const records = key === "guides" && JSON.stringify(local.guides) === JSON.stringify(guidesSeed) ? [] : local[key];
+        merged[key] = [...new Map([...cloud[key], ...records].map(item => [JSON.stringify(item, item && typeof item === "object" ? Object.keys(item).sort() : undefined), item])).values()];
+      }
+      const saved = await profileApi("PUT", {...merged, version:cloud.version}, "", token);
+      localStorage.setItem("weProfileToken", token);
+      localStorage.removeItem("weProfilePending");
+      applyProfile(saved);
+      if (form.isConnected) closeModal();
+      toast("云端记录已恢复");
+    } catch (error) { form.querySelector("[role=status]").textContent = error.message; }
+    finally { button.disabled = false; }
+  };
+};
 function esc(value) {
   const encoded = {"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"};
   return String(value ?? "").replace(/[&<>"']/g, char => encoded[char]);
