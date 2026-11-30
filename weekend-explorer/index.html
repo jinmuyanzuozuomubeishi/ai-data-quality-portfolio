@@ -326,6 +326,7 @@ footer { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-b
     </section>
     <section class="view-panel" id="view-footprints">
       <div class="team-actions"><button id="createRecovery" class="text-link" type="button">生成恢复码</button><button id="useRecovery" class="text-link" type="button">使用恢复码</button></div>
+      <div class="team-actions"><button id="resolveProfile" class="text-link" type="button" hidden>查看并解决冲突</button><button id="revokeDevices" class="text-link" type="button">撤销其他设备</button></div>
       <div class="section-head"><h2>我的足迹</h2><button type="button" class="btn-primary" id="quickCheckin">新增打卡</button></div>
       <div id="footprintList"></div>
     </section>
@@ -541,6 +542,7 @@ function save(key) {
 let profileWriting = false;
 let profileChanged = false;
 let profileVersion = Number(localStorage.getItem("weProfileVersion") ?? 0);
+let profileBase = read("weProfileBase", null);
 async function profileApi(method = "GET", body, path = "", token = localStorage.getItem("weProfileToken")) {
   if (!visitor) {
     visitor = localStorage.getItem("weOnlineVisitor") || crypto.randomUUID();
@@ -555,7 +557,7 @@ async function profileApi(method = "GET", body, path = "", token = localStorage.
   }
   const response = await fetch(apiOrigin + "/api/profile" + path, options);
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.error || "云端记录暂不可用。");
+  if (!response.ok) throw Object.assign(new Error(data?.error || "云端记录暂不可用。"), {status:response.status});
   return data;
 }
 function profileData() {
@@ -568,7 +570,31 @@ function applyProfile(cloud) {
   storage.checkins = cloud.checkins;
   storage.guides = cloud.guides.length ? cloud.guides : guidesSeed;
   for (const key of Object.keys(profileData())) localStorage.setItem(saveKeys[key], JSON.stringify(storage[key]));
+  rememberProfileBase(cloud.version, profileData());
   renderActivities(); renderFootprints(); renderGuides();
+}
+function rememberProfileBase(version, data) {
+  profileBase = {version, data};
+  localStorage.setItem("weProfileBase", JSON.stringify(profileBase));
+}
+function mergeProfile(local, cloud, base, decide) {
+  const merged = {};
+  const identity = item => JSON.stringify(item, item && typeof item === "object" ? Object.keys(item).sort() : undefined);
+  for (const key of Object.keys(local)) {
+    const entries = items => new Map(items.map(item => [identity(item), item]));
+    const localItems = entries(local[key]);
+    const cloudItems = entries(cloud[key]);
+    const oldItems = base && entries(base[key]);
+    merged[key] = [];
+    for (const [id, item] of new Map([...localItems, ...cloudItems])) {
+      const here = localItems.has(id), there = cloudItems.has(id);
+      const keep = here === there ? here : oldItems
+        ? (here === oldItems.has(id) ? there : here)
+        : decide?.(key, item, here, there);
+      if (keep) merged[key].push(item);
+    }
+  }
+  return merged;
 }
 async function syncProfile() {
   profileChanged = true;
@@ -577,12 +603,32 @@ async function syncProfile() {
   try {
     while (profileChanged) {
       profileChanged = false;
-      const saved = await profileApi("PUT", {...profileData(), version:profileVersion});
+      let data = profileData();
+      let saved;
+      try {
+        saved = await profileApi("PUT", {...data, version:profileVersion});
+      } catch (error) {
+        if (error.status !== 409 || profileBase?.version !== profileVersion) throw error;
+        const cloud = await profileApi();
+        const beforeMerge = profileData();
+        profileChanged = false;
+        data = mergeProfile(beforeMerge, cloud, profileBase.data);
+        saved = await profileApi("PUT", {...data, version:cloud.version});
+        if (profileChanged) {
+          const pending = mergeProfile(profileData(), saved, beforeMerge);
+          applyProfile({...pending,version:saved.version});
+        } else applyProfile(saved);
+      }
       profileVersion = saved.version;
+      rememberProfileBase(saved.version, data);
       localStorage.setItem("weProfileVersion", String(saved.version));
     }
     localStorage.removeItem("weProfilePending");
-  } catch (error) { toast(error.message || "记录已保存在本机，联网后会重试同步"); }
+    $("resolveProfile").hidden = true;
+  } catch (error) {
+    if (error.status === 409) $("resolveProfile").hidden = false;
+    toast(error.message || "记录已保存在本机，联网后会重试同步");
+  }
   finally { profileWriting = false; }
 }
 async function loadProfile() {
@@ -601,6 +647,47 @@ async function loadProfile() {
   } catch { toast("云端记录暂不可用，当前仍可继续操作"); }
 }
 window.addEventListener("online", loadProfile);
+$("revokeDevices").onclick = () => confirmTeamAction("撤销其他设备", "其他设备会断开同步，旧恢复码会失效。此设备仍可使用。", "确认撤销", async form => {
+  await profileApi("POST", {}, "/revoke");
+  if (form.isConnected) closeModal();
+  toast("其他设备和旧恢复码已撤销");
+});
+$("resolveProfile").onclick = async () => {
+  try {
+    const cloud = await profileApi();
+    const local = profileData();
+    const labels = {favorites:"收藏", checkins:"打卡", guides:"攻略"};
+    const changes = [];
+    mergeProfile(local, cloud, null, (key, item, here, there) => changes.push({key,item,here,there}));
+    openModal("查看并解决冲突", '<form id="profileConflict">' + changes.map(({key,item,here}, index) =>
+      '<label class="form-field">' + labels[key] + ' · ' + esc(typeof item === "object" ? [item.title || item.place,item.date,item.note || item.steps].filter(Boolean).join(" · ") : "#" + item) +
+      '<select required name="' + index + '"><option value="">选择保留哪边</option><option value="local">本机（' + (here ? "保留" : "移除") +
+      '）</option><option value="cloud">云端（' + (here ? "移除" : "保留") + '）</option></select></label>').join("") +
+      '<button class="modal-submit" type="submit">确认同步</button><p role="status"></p></form>');
+    $("profileConflict").onsubmit = async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector("button");
+      if (profileWriting || submit.disabled) return;
+      if (JSON.stringify(local) !== JSON.stringify(profileData())) {
+        form.querySelector("[role=status]").textContent = "本机记录已变化，请重新打开冲突处理。";
+        return;
+      }
+      submit.disabled = true;
+      let index = 0;
+      const merged = mergeProfile(local, cloud, null, (_key,_item,here,there) => form.elements[String(index++)].value === "local" ? here : there);
+      try {
+        const saved = await profileApi("PUT", {...merged,version:cloud.version});
+        applyProfile(saved);
+        localStorage.removeItem("weProfilePending");
+        $("resolveProfile").hidden = true;
+        if (form.isConnected) closeModal();
+        toast("冲突已解决");
+      } catch (error) { form.querySelector("[role=status]").textContent = error.message; }
+      finally { submit.disabled = false; }
+    };
+  } catch (error) { toast(error.message); }
+};
 $("createRecovery").onclick = async () => {
   try {
     if (profileWriting) return toast("请等当前同步完成后重试");
