@@ -333,7 +333,7 @@ footer { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-b
       <div class="simple-grid" id="guideGrid"></div>
     </section>
   </main>
-  <footer><span class="footer-brand">周末去野</span><span>互动记录只保存在当前浏览器。</span></footer>
+  <footer><span class="footer-brand">周末去野</span><span>收藏、打卡和攻略会同步到云端，并关联当前浏览器身份。</span></footer>
 </div>
 
 <div class="modal-backdrop" id="modalBackdrop">
@@ -532,7 +532,62 @@ function read(key, fallback) {
 }
 function save(key) {
   try { localStorage.setItem(saveKeys[key], JSON.stringify(storage[key])); } catch {}
+  if (key !== "meals") {
+    localStorage.setItem("weProfilePending", "1");
+    syncProfile();
+  }
 }
+let profileWriting = false;
+let profileChanged = false;
+async function profileApi(method = "GET", body) {
+  if (!visitor) {
+    visitor = localStorage.getItem("weOnlineVisitor") || crypto.randomUUID();
+    localStorage.setItem("weOnlineVisitor", visitor);
+  }
+  const headers = {"X-Weekend-Visitor": visitor};
+  const options = {method, headers, signal: AbortSignal.timeout(10000)};
+  if (body) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(apiOrigin + "/api/profile", options);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || "云端记录暂不可用。");
+  return data;
+}
+async function syncProfile() {
+  profileChanged = true;
+  if (profileWriting) return;
+  profileWriting = true;
+  try {
+    while (profileChanged) {
+      profileChanged = false;
+      await profileApi("PUT", {favorites:storage.favorites, checkins:storage.checkins, guides:storage.guides});
+    }
+    localStorage.removeItem("weProfilePending");
+  } catch { toast("记录已保存在本机，重新打开页面或联网后会重试同步"); }
+  finally { profileWriting = false; }
+}
+async function loadProfile() {
+  try {
+    if (localStorage.getItem("weProfilePending")) return syncProfile();
+    const cloud = await profileApi();
+    if (localStorage.getItem("weProfilePending") || profileWriting) return;
+    const hasLocal = storage.favorites.length || storage.checkins.length || JSON.stringify(storage.guides) !== JSON.stringify(guidesSeed);
+    if (!cloud.favorites.length && !cloud.checkins.length && !cloud.guides.length && hasLocal) {
+      syncProfile();
+      return;
+    }
+    storage.favorites = cloud.favorites;
+    storage.checkins = cloud.checkins;
+    storage.guides = cloud.guides.length ? cloud.guides : guidesSeed;
+    localStorage.setItem(saveKeys.favorites, JSON.stringify(storage.favorites));
+    localStorage.setItem(saveKeys.checkins, JSON.stringify(storage.checkins));
+    localStorage.setItem(saveKeys.guides, JSON.stringify(storage.guides));
+    renderActivities(); renderFootprints(); renderGuides();
+  } catch { toast("云端记录暂不可用，当前仍可继续操作"); }
+}
+window.addEventListener("online", loadProfile);
 function esc(value) {
   const encoded = {"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"};
   return String(value ?? "").replace(/[&<>"']/g, char => encoded[char]);
@@ -1256,7 +1311,7 @@ document.addEventListener("keydown", event => {
 });
 
 $("weekendDate").textContent = "周末 " + weekendDates().map(labelledDate).join(" 至 ");
-refreshTeams(); renderGuides(); renderFootprints(); updateCity();
+refreshTeams(); loadProfile(); renderGuides(); renderFootprints(); updateCity();
 setInterval(() => {
   if (!document.hidden && $("view-teams").classList.contains("active")) refreshTeams();
 }, 10000);
