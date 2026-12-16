@@ -1,0 +1,6 @@
+email,出现次数,来源表,处理
+li.na@example.com,2,source_a+source_b,按业务键合并为1行，冲突字段见冲突清单
+liu.yang@example.com,2,source_a+source_c,按业务键合并为1行，冲突字段见冲突清单
+wang.qiang@example.com,2,source_a+source_c,按业务键合并为1行，冲突字段见冲突清单
+zhang.wei@example.com,2,source_a+source_b,按业务键合并为1行，冲突字段见冲突清单
+zhao.min@example.com,2,source_a+source_c,按业务键合并为1行，冲突字段见冲突清单

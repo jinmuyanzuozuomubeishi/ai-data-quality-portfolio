@@ -1,0 +1,3 @@
+email,缺失字段,处理
+luo.xue@example.com,company,所有来源均缺失，标记待客户确认，不猜测填充
+wu.ting@example.com,phone,所有来源均缺失，标记待客户确认，不猜测填充

@@ -1,0 +1,8 @@
+email,冲突字段,候选值,主表暂取值,处理
+li.na@example.com,company,江南科技 | 江南科技有限公司,江南科技,待客户确认，未擅自判定
+li.na@example.com,city,南京 | 南京市,南京,待客户确认，未擅自判定
+wang.qiang@example.com,city,北京 | 北京市,北京,待客户确认，未擅自判定
+zhang.wei@example.com,name,Zhang Wei | 张伟,张伟,待客户确认，未擅自判定
+zhang.wei@example.com,company,华东材料 | 华东材料有限公司,华东材料,待客户确认，未擅自判定
+zhang.wei@example.com,city,上海 | 上海市,上海,待客户确认，未擅自判定
+zhao.min@example.com,city,上海 | 苏州,上海,待客户确认，未擅自判定

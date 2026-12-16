@@ -1,0 +1,13 @@
+name,email,phone,company,city,signup_date,来源表
+陈静,chen.jing@example.com,13800001006,江南科技,南京,2026-12-06,source_a
+何平,he.ping@example.com,13800001011,中部新材,合肥,2026-12-11,source_c
+李娜,li.na@example.com,13800001002,江南科技,南京,2026-12-02,source_a+source_b
+刘洋,liu.yang@example.com,13800001005,中部新材,合肥,2026-12-05,source_a+source_c
+罗雪,luo.xue@example.com,13800001012,,武汉,2026-12-12,source_c
+孙磊,sun.lei@example.com,13800001007,西部能源,西安,2026-12-07,source_b
+王强,wang.qiang@example.com,13800001003,北方仪器,北京,2026-12-03,source_a+source_c
+吴婷,wu.ting@example.com,,南方生物,广州,2026-12-09,source_b
+张伟,zhang.wei@example.com,13800001001,华东材料,上海,2026-12-01,source_a+source_b
+赵敏,zhao.min@example.com,13800001004,华东材料,上海,2026-12-04,source_a+source_c
+郑凯,zheng.kai@example.com,13800001010,南方生物,广州,2026-12-10,source_b
+周杰,zhou.jie@example.com,13800001008,西部能源,西安,2026-12-08,source_b
