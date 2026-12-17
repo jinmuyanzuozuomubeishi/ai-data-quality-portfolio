@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>材料科学 · 跨厂商独立测验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;color:#173441;background:#f3f6f6}nav,main{width:min(1140px,94%);margin:auto}header{background:#102e37;color:white}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}nav{padding:15px 0}nav a{color:#acf1dc}a,summary{color:#007464}h1{margin:22px 0 4px;font-size:clamp(23px,3vw,30px)}p{margin:8px 0}small,footer{color:#506675;font-size:14px}section,article,details{background:white;border-radius:14px;padding:18px;border:1px solid #dbe4e7;margin:14px 0}button{font:inherit;border:none;border-radius:7px;padding:7px 12px;background:#00776c;color:white;cursor:pointer}table{border-spacing:5px;width:100%;text-align:center;white-space:nowrap}th:first-child{text-align:left}td button{width:100%;min-width:55px;font-weight:600;background:#f9ded4;color:#923c22}.v1{background:#fff0c8;color:#805400}.v2{background:#d7f4ea;color:#006454}button[aria-pressed=true]{outline:2px solid #152f42;outline-offset:1px}.scroll{overflow:auto}#cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{margin:0;min-width:0;overflow-wrap:anywhere}article p{white-space:pre-wrap}aside{background:#edf7f5;border-radius:8px;padding:12px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}footer{margin-bottom:36px}h2{margin:0;font-size:18px}#key{border-left:4px solid #00776c}#focus{scroll-margin:10px}
+@media(max-width:740px){#cards{grid-template-columns:1fr}section,article{padding:12px}th:first-child{position:sticky;left:0;background:white}table{font-size:13px}td button{min-width:44px;padding:7px}nav{font-size:13px}}
+</style>
+<header><nav><b>光谱旁证　/　跨厂商实测</b><a href="comparison.html">查看首轮 36 条回答 ↗</a></nav></header>
+<main><div class="row"><h1>算对了，理由也对吗？</h1><button id="save">下载 32 条评分 CSV ↓</button></div>
+<small>2026-12-17　·　4 个产品入口　·　8 道独立设问　·　每家一次整组作答</small>
+<section><div class="row"><h2>逐题得分</h2><small>点击色块对照原答　·　每格先数值，后论证，各 1 分</small></div><div class="scroll"><table id="matrix"></table></div>
+<small>网页端未核实精确模型版本。GPT 经 CLI 调用，配置不同。单轮结果仅描述本批回答。</small></section>
+<section id="focus"><h2 id="title"></h2><p id="question"></p><aside id="key"></aside></section>
+<div id="cards"></div>
+<details><summary>查看完整题单、评分标准与文献</summary><pre id="sources"></pre>
+<a href="https://doi.org/10.3390/gels12050356">Gels · 褶皱膜</a>　<a href="https://doi.org/10.3390/polym15122635">Polymers · 光子弹性体</a></details>
+<footer>DeepSeek、千问、豆包使用独立网页会话。GPT-6.3 Astra 使用 Codex CLI medium。均要求不联网，网页端后台检索行为未知。原答按页面可见数组提取，不含界面建议。评分由 Codex 知晓产品身份后完成，存在同系列偏差，未经专家盲审。新增模型假设与统计数据为教学题设。<a href="https://github.com/jinmuyanzuozuomubeishi/ai-data-quality-portfolio/tree/master/materials-review">复现材料 ↗</a></footer></main>
+<script>
+const [rows,promptText,rubric]=/*DATA*/, $=id=>document.getElementById(id)
+const names={deepseek:'DeepSeek',qianwen:'千问',doubao:'豆包',astra:'GPT-6.3 Astra'}
+const titles=['光栅拟合','共享误差传播','布拉格反演','不可压缩形变','粒径加权','零失效上限','视野与独立样本','光谱质心']
+$('sources').textContent=promptText+'\n'+rubric
+$('matrix').innerHTML='<tr><th>产品</th>'+titles.map((t,i)=>'<th title="'+t+'">Q'+(13+i)+'</th>').join('')+'<th>数值</th><th>论证</th><th>合计</th></tr>'+Object.entries(names).map(([k,n])=>{
+const a=rows.filter(r=>r[0]===k),sum=j=>a.reduce((s,r)=>s+r[j],0)
+return '<tr><th>'+n+'</th>'+a.map(([,i,x,y])=>'<td><button data-id="'+i+'" class="v'+(x+y)+'" aria-label="'+n+' 第'+i+'题 数值'+x+' 论证'+y+'">'+x+' + '+y+'</button></td>').join('')+'<td>'+sum(2)+'/8</td><td>'+sum(3)+'/8</td><th>'+(sum(2)+sum(3))+'/16</th></tr>'
+}).join('')
+function show(i){
+ $('title').textContent='Q'+i+'　'+titles[i-13]
+ for(const [id,s] of [['key',rubric],['question',promptText]])$(id).textContent=s.split('\n').find(t=>t.startsWith(i+'. ')).slice(4)
+ document.querySelectorAll('[data-id]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===i))
+ $('cards').replaceChildren()
+ for(const [k,id,x,y,c,a] of rows.filter(r=>r[1]===i)){
+ const box=document.createElement('article')
+ box.innerHTML='<div class="row"><b>'+names[k]+'</b><small>数值 '+x+'　论证 '+y+'</small></div><p></p><aside></aside>'
+ box.querySelector('p').textContent=a;box.querySelector('aside').textContent=c;$('cards').append(box)
+ }}
+$('matrix').onclick=e=>{if(e.target.dataset.id){show(+e.target.dataset.id);$('focus').scrollIntoView()}}
+show(14)
+$('save').onclick=()=>{
+const t=[['产品','题号','数值','论证','评语','回答'],...rows.map(([k,...r])=>[names[k],...r])]
+const csv=t.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));a.download='cross-32.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+</script></html>

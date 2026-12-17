@@ -1,1 +1,5 @@
 raw/*.json -text
+cross.txt -text
+rubric.md -text
+web-replies.json -text
+astra-cross.json -text

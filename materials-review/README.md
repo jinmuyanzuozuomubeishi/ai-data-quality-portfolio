@@ -1,5 +1,15 @@
 # 材料科学回答评测 · 结构色
 
+**[跨厂商材料测验 · 对照 32 条真实回答](https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/materials-review/cross.html)**　DeepSeek、千问、豆包网页端与 GPT-6.3 Astra CLI 各完成 8 题。分开检查数值与论证。两批共 20 个题号、68 条实测回答，题目不同，分批呈现。
+
+## 追加测验 Q13–20
+
+[题单](cross.txt) · [发题前制定的判据](rubric.md) · [网页原答数组](web-replies.json) · [CLI 原答](astra-cross.json)
+
+2026-12-17 使用三个产品的网页新对话与 GPT-6.3 Astra CLI medium，要求不检索。网页后台版本、路由及检索状态不可核实。DeepSeek 首次多行录入被拆分，弃用该会话，新建会话提交完整题单。三个网页均核对了去空白后的题干。保留可见数组中的回答文字，不收录后续推荐、界面、账号与会话信息。每个入口仅一次有效采样。第 13–16 题借用两篇论文的端点，其余为自拟情境，假设均不作为真实实验数据。
+
+数值按所求量评分，如 Q15 对相对变化而非原始比值算误差。正确列式但算错可获得论证分，矛盾的解释会扣论证分。评分由 Codex 完成，模型身份可见，未做独立盲审。单轮结果不支持产品排名。运行 python cross_build.py 校验摘要并重建页面，使用 Python 3.11 或更高版本。分数来自逐题评语，脚本只负责校验和汇总。
+
 [在线实测对比](https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/materials-review/comparison.html) · [工作台](https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/materials-review/)
 
 ## 2026-12-17 独立实测
