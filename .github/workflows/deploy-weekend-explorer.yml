@@ -4,6 +4,7 @@ on:
     branches: [master]
     paths:
       - "weekend-explorer/**"
+      - "materials-review/**"
       - ".github/workflows/deploy-weekend-explorer.yml"
   workflow_dispatch:
 
@@ -29,6 +30,10 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Include materials evaluation
+        run: |
+          mkdir -p weekend-explorer/materials-review
+          cp materials-review/index.html materials-review/comparison.html weekend-explorer/materials-review/
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:

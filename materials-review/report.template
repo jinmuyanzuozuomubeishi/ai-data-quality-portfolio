@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光谱旁证 · 三模型实测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#152f38;font:15px/1.7 'Segoe UI','Microsoft YaHei',sans-serif}header{background:#102e37;color:white}
+nav,main{width:min(1160px,93%);margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}nav{padding:16px 0}nav b:before{content:'';display:inline-block;background:linear-gradient(110deg,#72e8cb,#66acff,#ba96ff,#ffbe75);width:32px;height:17px;border-radius:20px 3px;margin-right:10px}nav a{color:#adf7e8}a,summary{color:#00716a}h1{font-size:clamp(23px,3vw,31px);margin:24px 0 2px}p{margin:6px 0}small,.muted,footer{color:#516971;font-size:14px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}article,section,details{background:white;border:1px solid #dae4e6;border-radius:14px;padding:18px;min-width:0}strong{font-size:24px}h3{margin:0 0 8px}i{font-style:normal;font-size:13px;display:inline-block;background:#def6ed;color:#006952;border-radius:6px;padding:2px 7px}.gap{background:#fff1d9;color:#93400b}.rule{background:#eaf7f5;border-left:4px solid #07816f;padding:12px;margin-top:12px}select,button{font:inherit;color:inherit;background:white;border:1px solid #c7d9d9;border-radius:8px;padding:6px 10px;max-width:100%;cursor:pointer}button{background:#00796c;color:white}summary{cursor:pointer}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}footer{margin:14px 0 26px}.bar{background:#f4d7a8;border-radius:4px;overflow:hidden;height:6px;margin:8px 0}.bar div{background:#008777;height:100%}#answers p{margin:12px 0}details{margin-bottom:10px}
+@media(max-width:740px){.grid{grid-template-columns:1fr;gap:8px}article,section{padding:12px}strong{font-size:18px}.bar{height:4px}}
+</style>
+<header><nav><b>光谱旁证　/　独立实测</b><a href="index.html">进入自由复核工作台 ↗</a></nav></header>
+<main><div class="row"><h1>同一份材料证据，三个模型怎么答？</h1><button id="csv">下载 36 条评分明细 ↓</button></div>
+<p class="muted">2026-12-17　·　2 篇研究　·　8 道基础题 + 4 道推理题　·　每个模型每轮独立作答一次</p>
+<div class="grid" id="scores"></div>
+<section><div class="row"><select id="pick" aria-label="选择实测问题"></select><small id="ref"></small></div><h3 id="question"></h3><div class="rule" id="key"></div></section>
+<div class="grid" id="answers"></div>
+<details open><summary>如何读这组结果</summary>
+<p>三组回答在事实、数值和证据边界上全部吻合。第 12 题中 Terra 给出正确结果，未列出频率换算关系。该差异只计入推导完整性。</p>
+<p class="muted">基础题只核对结论与条件。追加题另查是否写出关键计算关系或等价代入式。各题等权，推导完整数仅统计后四题。Codex 看到模型名后逐题评审，无独立专家盲评。小样本同系列模型单轮结果不能用于总体排名。</p></details>
+<details><summary>原始题单、论文与复现材料</summary><p>下列中文转述是全部给定证据。推理题假设不属于论文实测。两轮均用 Codex CLI，medium，独立临时会话，无检索。<a href="https://github.com/jinmuyanzuozuomubeishi/ai-data-quality-portfolio/tree/master/materials-review">查看原始回答与代码</a></p><pre id="prompts"></pre></details>
+<footer>连政政 · 材料科学 AI 评测作品集　/　此页为固定实验记录，自由复核工作台另含教学样例。</footer></main>
+<script>
+const [rows,prompts]=/*PAYLOAD*/, $=id=>document.getElementById(id)
+const models=[...new Set(rows.map(r=>r.model))]
+$('scores').innerHTML=models.map(m=>{
+const a=rows.filter(r=>r.model===m),d=a.filter(r=>r.derivation==='完整').length
+return '<article><b>'+m+'</b><div class="row"><span>事实吻合 <strong>'+a.filter(r=>r.fact==='吻合').length+'/12</strong></span><span>推导完整 <strong>'+d+'/4</strong></span></div><div class="bar"><div style="width:'+d*25+'%"></div></div><small>推导完整率 '+d*25+'%</small></article>'
+}).join('')
+for(const r of rows.slice(0,12))$('pick').add(new Option('Q'+r.id+'　'+r.title,r.id))
+function render(){
+const list=rows.filter(r=>r.id===+$('pick').value),r=list[0]
+$('question').textContent=r.question
+$('key').textContent='复核依据　'+r.expected
+$('ref').innerHTML='<a target="_blank" rel="noopener" href="https://doi.org/10.3390/'+(r.ref.startsWith('A')?'gels12050356':'polym15122635')+'">'+r.ref+' ↗</a>'
+$('answers').replaceChildren()
+for(const a of list){
+const box=document.createElement('article')
+box.innerHTML='<b>'+a.model+'</b><p></p><i>事实'+a.fact+'</i> '+(a.id>8?'<i class="'+(a.comment?'gap':'')+'">推导'+a.derivation+'</i>':'')+'<div class="muted"></div>'
+box.querySelector('p').textContent=a.answer
+box.querySelector('div').textContent=a.comment
+$('answers').append(box)
+}}
+$('pick').onchange=render;$('pick').value='12';render()
+$('prompts').textContent=prompts.join('\n\n')
+$('csv').onclick=()=>{
+const table=[['模型','题号','主题','出处','问题','复核依据','原始回答','事实','推导','备注'],...rows.map(r=>Object.values(r))]
+const csv=table.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));a.download='materials-36.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+</script></html>

@@ -1,0 +1,136 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>光谱旁证 · 材料回答评测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182e38;background:#f2f5f5;font:14px/1.65 "Microsoft YaHei",sans-serif}header{background:#102e37;color:white}main,nav{width:min(1150px,94%);margin:auto}nav,.flex,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}nav{min-height:64px;padding:10px 0}nav strong{font-size:18px}nav strong:before{content:"";display:inline-block;width:30px;height:18px;margin-right:12px;background:linear-gradient(110deg,#72e8cb,#66acff,#ba96ff,#ffbe75);border-radius:20px 3px;vertical-align:middle}
+button,select,input,textarea{font:inherit;color:inherit;border:1px solid #ccd8db;border-radius:8px;background:white;padding:7px 12px;max-width:100%}button,select,summary{cursor:pointer}button:hover,.chosen{border-color:#068476;background:#edf9f7;color:#00675c}.primary{background:#00796c;color:white;border-color:#00796c}h1,h2,h3,p{margin:0}h1{font-size:27px}h2{font-size:19px}h3{font-size:14px;margin:16px 0 6px}small,.muted,footer{color:#536b74;font-size:13px}.hero{margin:22px 0 15px}.stats,.layout{display:grid;gap:14px;margin-bottom:16px}.stats{grid-template-columns:repeat(4,1fr)}article,.stats div,aside{background:white;border:1px solid #dae4e6;border-radius:14px;padding:20px;min-width:0}.stats div{padding:12px 18px;display:flex;justify-content:space-between;align-items:center}.stats b{font:600 25px system-ui}.layout{grid-template-columns:310px 1fr}aside{padding:14px}#queue{max-height:620px;overflow:auto;margin-top:12px}#queue button{width:100%;text-align:left;display:block;margin-bottom:6px;padding:11px;border-color:transparent;border-bottom-color:#e7eeee}#queue .chosen{border-color:#5fbbab}#queue small{display:block;margin-top:5px}i{font-style:normal;font-size:12px;padding:3px 8px;background:#e6f6ee;color:#07664f;border-radius:6px}.c1{color:#ae4022;background:#ffebe4}.c2{color:#88570c;background:#fff1cc}.c3{background:#e8edf8;color:#3559a2}.answer,.evidence{padding:15px;border-radius:10px;margin:10px 0;background:#f3f6fa;overflow-wrap:anywhere;white-space:pre-wrap}.evidence{background:#edf8f5;border-left:4px solid #15917d}a{color:#006d67}#paper{font-size:13px}textarea{width:100%;resize:vertical;display:block;margin:8px 0}#note{margin:10px 0}footer{padding:0 0 36px}details{margin:12px 0}summary{color:#00695f}#msg{color:#965016}#meta{overflow-wrap:anywhere;max-width:100%}dialog{width:min(500px,95%);border:0;border-radius:16px;padding:24px}dialog::backdrop{background:#102e3799}dialog input,dialog select,aside select{width:100%}label{display:block;margin-top:10px}.actions{justify-content:flex-start}#paper a{overflow-wrap:anywhere}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;gap:6px}.stats div{padding:8px 12px}#queue{max-height:150px}h1{font-size:22px}article{padding:14px}nav strong{font-size:16px}.hero button{padding:6px 8px;font-size:13px}}
+</style>
+<header><nav><strong>光谱旁证　/　材料科学</strong><a style="color:#adf7e8" href="comparison.html">查看三模型实测 ↗</a></nav></header>
+<main><div class="flex hero"><div><h1>大模型回答事实核查</h1><p class="muted">结构色专题　·　2 篇原始研究　·　6 个证据点</p></div><div class="actions"><button id="tasks">下载题单</button><button id="batch">批量导入</button><input type="file" hidden id="file" accept=".json"><button id="exportBtn">导出筛选 CSV ↓</button><button class="primary" id="add">＋ 录入回答</button></div></div>
+<div class="stats" id="stats"></div>
+<div class="layout"><aside><div class="flex"><h2>复核队列</h2><small id="total"></small></div>
+<label><select id="filter" aria-label="判定筛选"><option>全部判定</option><option>文献支持</option><option>事实矛盾</option><option>证据不足</option><option>待复核</option></select></label>
+<label><select id="origin" aria-label="来源筛选"><option>全部来源</option><option>模型示范</option><option>构造反例</option><option>自行录入</option></select></label>
+<div id="queue"></div></aside>
+<article id="panel">
+<div class="flex"><small id="meta"></small><span id="badge"></span></div>
+<h2 id="question"></h2><h3>待核查回答</h3><div class="answer" id="answer"></div>
+<div class="flex"><h3>文献依据 · 中文转述</h3><small id="loc"></small></div><div class="evidence" id="evidence"></div>
+<div id="paper"></div>
+<h3>自动预检</h3><p id="hint" class="muted"></p>
+<h3>复核判定</h3><div class="actions" id="choices"></div>
+<label for="note">判定理由与修正建议</label><textarea rows="2" id="note"></textarea>
+<div class="flex"><small id="msg" role="status"></small><button id="save" class="primary">保存判定</button></div>
+<details><summary>查看初始判定和修订记录</summary><div class="answer" id="history"></div></details>
+</article></div>
+<footer>内置回答由 Codex 读文献后生成，反例为刻意构造。初判也由 Codex 提供，未经独立专家复核。统计为当前筛选内的判定分布，不能用于推断模型准确率。
+<details><summary>评分方法与数据说明</summary>仅按当前问题所列证据判断。关键断言均有依据且回答完整，选文献支持。与明确数值、方向或实验对象冲突，选事实矛盾。缺少关键条件或外推超出所列证据，选证据不足。多种问题并存时优先记录明确矛盾。预检仅匹配数字和方向词，无法判断等价单位、否定或语义。新回答必须复核后计入已判定。保存使用本机浏览器存储，换浏览器或文件路径前请导出。CSV 对公式前缀添加单引号。</details></footer></main>
+<dialog id="modal"><form id="entry"><h2>录入一条模型回答</h2><label>选择文献问题<select id="topic"></select></label><label>模型与版本 / 来源<input id="model" required maxlength="100"></label><label>原始回答<textarea rows="6" id="raw" required maxlength="6000"></textarea></label><div class="flex"><button type="button" id="cancel">取消</button><button class="primary">加入待复核</button></div></form></dialog>
+<script>
+const papers=[
+['Gels · 2026','10.3390/gels12050356','Wrinkled Photonic Elastomers with Dynamic Structural Color Patterns for Multilevel Optical Anti-Counterfeiting'],
+['Polymers · 2023','10.3390/polym15122635','Chameleon-Inspired Mechanochromic Photonic Elastomer with Brilliant Structural Color and Stable Optical Response for Human Motion Visualization']]
+const topics=[
+[0,'观察角与峰位','文中 PDMS 褶皱膜的观察角从 65° 增至 90° 时，反射峰如何变化？','图 2 及正文','观察角由 65° 增至 90°，该样品反射峰从 356 nm 红移至 658 nm。',[356,658],'反射峰从 356 nm 变到 658 nm，发生蓝移。',1,'终值大于初值，波长增加 302 nm，应改为红移。','在这组观察角下，反射峰从 356 nm 红移到 658 nm。','峰位与方向一致。','红移'],
+[1,'拉伸与颜色','橙色光子弹性体在图 3h 的拉伸过程中，峰位如何移动？','图 3h','橙色样品的反射峰由 599 nm 向短波移动至 583 nm。',[599,583],'所有 PDMS 光子弹性体每次拉伸都会从 599 nm 蓝移到 583 nm。',2,'只支持图 3h 的橙色样品，不能把端点推广到所有配方和应变。','该橙色样品从 599 nm 蓝移到 583 nm，变化量为 −16 nm。','端点和变化量一致。','蓝移'],
+[1,'循环稳定性','图 3l 的循环条件和稳定峰位是什么？','图 3l','10% 应变下测试 100 次拉伸循环，两个峰位保持在 630 nm 和 619 nm 附近。',[10,100,630,619],'在 10% 应变下测了 100 次，峰位为 630 和 619 nm，因此一万次后也一定稳定。',2,'一万次超出该图的验证范围。保留 100 次的结论。','在 10% 应变下经历 100 次循环，峰位维持在 630 nm 和 619 nm 附近。','应变、次数和峰位均与图 3l 对应。'],
+[0,'褶皱周期与单位','研究中可调褶皱周期的范围是多少？','摘要','报告的褶皱周期范围为 0.4–3.42 μm，受等离子体处理条件、预拉伸和膜厚等影响。',[0.4,3.42],'周期为 0.4–3.42 nm。',1,'单位错了三个数量级，换成纳米为 400–3420 nm。','研究报告可调周期为 0.4 至 3.42 μm。','数值及微米单位一致。'],
+[0,'褶皱均匀性','摘要用什么统计量描述均匀性改善，数值如何变化？','摘要','采用变异系数描述均匀性，数值从 6.64% 降到 2.74%。',[6.64,2.74],'变异系数从 2.74% 升至 6.64%。',1,'前后顺序颠倒，实际降低 3.90 个百分点。','变异系数由 6.64% 降至 2.74%，对应更均匀的褶皱。','指标与下降方向均吻合。'],
+[1,'力学对照组','图 3m 的 4.55 MPa 对应哪组薄膜，和结构色膜相比如何？','图 3m','不含 PS@SiO₂ 胶体晶体的 PDMS 对照膜拉伸应力为 4.55 MPa，低于相应结构色膜。',[4.55],'4.55 MPa 是含 PS@SiO₂ 晶体的结构色膜的拉伸应力。',1,'误把对照组数值归到含晶体的薄膜。','4.55 MPa 对应未加入胶体晶体的 PDMS 膜，其拉伸应力较低。','对照组和比较方向正确。']]
+const $=id=>document.getElementById(id), names=['文献支持','事实矛盾','证据不足','待复核'],sources=['模型示范','构造反例','自行录入']
+const key='materials-review-v1', initial=(v,n)=>({v,n,time:'初始'})
+let rows=topics.flatMap((t,i)=>[1,0].map(k=>({id:'M'+(i+1)+(k?'B':'A'),topic:i,source:k,model:k?'构造反例':'Codex · 阅读证据后生成',answer:t[k?6:9],log:[initial(k?t[7]:0,t[k?8:10])]})))
+let available=true
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved)rows=saved}catch{available=false}
+let active=rows[0],choice,shown=[]
+const last=r=>r.log.at(-1),put=(id,t)=>$(id).textContent=t
+function persist(){
+ try{localStorage.setItem(key,JSON.stringify(rows));available=true}catch{available=false}
+ return available?'已保存到本机':'仅本页有效，请导出'
+}
+function precheck(t,a){
+ const values=(a.match(/\d+(?:\.\d+)?/g)||[]).map(Number)
+ const missing=t[5].filter(n=>!values.includes(n))
+ const hints=[missing.length?'未直接匹配 '+missing.join('、'):'参考数字均出现']
+ if(t[11]&&a.includes(t[11]==='红移'?'蓝移':'红移'))hints.push('出现相反方向词')
+ if(t===topics[3]&&/\bnm\b|纳米/.test(a))hints.push('请换算单位')
+ if(/所有|一定|一万|永远/.test(a))hints.push('检查是否超出实验范围')
+ return hints.join(' · ')+'。仍需核对语境。'
+}
+$('tasks').onclick=()=>{
+ const prompt='依据每题指定的论文回答问题。请保留实验条件与单位，证据不足请说明。只返回 JSON 数组，每项格式为 {"id":1,"answer":"回答正文"}，题号 1 至 6 各一次。\n'+topics.map((t,i)=>(i+1)+'. '+t[2]+' https://doi.org/'+papers[t[0]][1]+' '+t[3]).join('\n')
+ const a=document.createElement('a');a.href='data:text/plain;charset=utf-8,'+encodeURIComponent(prompt);a.download='questions.txt';a.click()
+}
+$('batch').onclick=()=>$('file').click()
+$('file').onchange=async()=>{
+ const file=$('file').files[0];$('file').value=''
+ if(!file)return
+ let batch
+ try{
+ batch=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
+ if(!Array.isArray(batch)||batch.length!==6||new Set(batch.map(x=>x.id)).size!==6||
+ batch.some(x=>!Number.isInteger(x.id)||x.id<1||x.id>6||typeof x.answer!=='string'||!x.answer.trim()||x.answer.length>6000))throw Error()
+ }catch{return alert('导入失败。需要完整 JSON 数组，id 为 1 至 6 各一次，answer 为 1 至 6000 字的非空文本。')}
+ const model=prompt('输入模型版本与批次名，例如 模型 A / 第 1 轮')
+ if(!model?.trim())return
+ const newRows=batch.sort((a,b)=>a.id-b.id).map(x=>({id:'U'+(rows.length-12+x.id),topic:x.id-1,source:2,model,answer:x.answer,log:[initial(3,'')]}))
+ rows.unshift(...newRows);active=rows[0];$('filter').selectedIndex=0;$('origin').selectedIndex=3;render(persist());$('queue').scrollTop=0
+}
+function render(message=''){
+ const f=$('filter').selectedIndex-1,o=$('origin').selectedIndex-1
+ shown=rows.filter(r=>(o<0||o===r.source)&&(f<0||f===last(r).v))
+ if(!shown.includes(active))active=shown[0]
+ $('stats').innerHTML=names.map((n,i)=>'<div>'+n+'<b>'+shown.filter(r=>last(r).v===i).length+'</b></div>').join('')
+ put('total',shown.length+' / '+rows.length+' 条')
+ $('queue').replaceChildren()
+ for(const r of shown){
+ const b=document.createElement('button'),s=document.createElement('small')
+ b.textContent=r.id+'　'+topics[r.topic][1];s.textContent=sources[r.source]+'　·　'+names[last(r).v]
+ b.append(s);if(r===active)b.className='chosen'
+ b.onclick=()=>{active=r;render();if(innerWidth<761)$('panel').scrollIntoView()}
+ $('queue').append(b)
+ }
+ $('panel').hidden=!active
+ if(!active){put('queue','没有匹配项，请更换筛选。');return}
+ const t=topics[active.topic],p=papers[t[0]]
+ put('meta',active.id+'　/　'+active.model);put('question',t[2]);put('answer',active.answer)
+ put('loc',p[0]+' · '+t[3]);put('evidence',t[4]);put('hint',precheck(t,active.answer))
+ $('paper').innerHTML='<a target="_blank" rel="noopener" href="https://doi.org/'+p[1]+'">'+p[2]+' ↗</a><br>DOI '+p[1]
+ choice=last(active).v
+ $('badge').innerHTML='<i class="c'+choice+'">'+names[choice]+'</i>'
+ $('note').value=last(active).n
+ put('history',active.log.map(x=>x.time+' · '+names[x.v]+'　'+x.n).join('\n'))
+ put('msg',message||(!available?'本机存储不可用，请导出':'切换记录前请保存修改'))
+ choose(choice)
+}
+function choose(i){choice=i;[...$('choices').children].forEach((b,j)=>b.className=j===i?'chosen':'')}
+names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>choose(i);$('choices').append(b)})
+$('save').onclick=()=>{
+ const n=$('note').value.trim()
+ if(choice!==3&&(!n||(choice!==last(active).v&&n===last(active).n)))return put('msg','请填写本次判定的理由')
+ if(choice===last(active).v&&n===last(active).n)return put('msg','判定未变化')
+ active.log.push({v:choice,n,time:new Date().toISOString()})
+ const message=active.id+' '+persist()
+ if($('filter').selectedIndex!==choice+1)$('filter').selectedIndex=0
+ render(message)
+}
+$('filter').onchange=$('origin').onchange=()=>render()
+topics.forEach(t=>$('topic').add(new Option(t[2])))
+$('add').onclick=()=>{$('topic').selectedIndex=active?.topic||0;$('modal').showModal()}
+$('cancel').onclick=()=>$('modal').close()
+$('entry').onsubmit=e=>{
+ e.preventDefault()
+ if(!$('raw').value.trim()||!$('model').value.trim())return alert('请填写模型和回答')
+ active={id:'U'+(rows.length-11),topic:$('topic').selectedIndex,source:2,model:$('model').value,answer:$('raw').value,log:[initial(3,'')]}
+ rows.unshift(active);$('filter').selectedIndex=$('origin').selectedIndex=0
+ $('modal').close();$('raw').value='';render(persist());$('queue').scrollTop=0
+}
+$('exportBtn').onclick=()=>{
+ const table=[['ID','来源','模型','问题','原始回答','DOI','位置','证据转述','预检','判定','理由','修订记录'],...shown.map(r=>{
+ const t=topics[r.topic]
+ return [r.id,sources[r.source],r.model,t[2],r.answer,papers[t[0]][1],t[3],t[4],precheck(t,r.answer),names[last(r).v],last(r).n,JSON.stringify(r.log)]
+ })]
+ const csv=table.map(row=>row.map(x=>'"'+(/^\s*[=+@-]/.test(x)?"'":"")+x.replaceAll('"','""')+'"').join(',')).join('\r\n')
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));link.download='materials-review.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+}
+render()
+</script></html>
