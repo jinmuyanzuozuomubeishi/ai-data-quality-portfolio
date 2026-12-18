@@ -4,7 +4,9 @@
 
 ## 材料科学大模型回答评测
 
-**[跨厂商材料测验 · 对照 32 条真实回答](https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/materials-review/cross.html)**　DeepSeek、千问、豆包网页端与 GPT-6.3 Astra CLI 各完成 8 题。分开检查数值与论证。两批共 20 个题号、68 条实测回答，题目不同，分批呈现。
+**[三轮匿名盲评与评分一致性](https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/materials-review/blind.html)**　4 个作答入口、96 条回答、4 位模型评审。主结果排除同厂商评分，可查看逐条分歧及 Cohen’s κ。复用上一版跨厂商 32 条，新增 64 条。
+
+**[跨厂商材料测验 · 对照 32 条真实回答](https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/materials-review/cross.html)**　DeepSeek、千问、豆包网页端与 GPT-6.3 Astra CLI 各完成 8 题。分开检查数值与论证。首版两批共 20 个题号、68 条实测回答，题目不同，分批呈现。
 
 **[在线对比三款模型的 36 条真实回答](https://jinmuyanzuozuomubeishi.github.io/ai-data-quality-portfolio/materials-review/comparison.html)** · [原始输出](materials-review/raw/)
 

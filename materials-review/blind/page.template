@@ -1,0 +1,63 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光谱旁证 · 匿名评审实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f6;color:#143440;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}main,nav{width:min(1120px,94%);margin:auto}header{background:#10303c;color:white}nav,.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}nav{padding:16px 0}nav a{color:#a9f5dc}a,summary{color:#076b63}h1{font-size:clamp(23px,4vw,32px);margin:24px 0 2px}h2{font-size:18px;margin:0}section,details{background:white;border:1px solid #dbe4e6;border-radius:15px;padding:18px;margin:15px 0;min-width:0}p{margin:8px 0}small,footer{color:#4d6571;font-size:14px}button,select{font:inherit;background:white;border:1px solid #b9cdd2;border-radius:8px;padding:6px 10px;color:inherit;cursor:pointer;max-width:100%}button:hover,.on{background:#00776a;color:white}summary{cursor:pointer}.scroll{overflow:auto}table{width:100%;text-align:center;border-collapse:collapse;white-space:nowrap;margin:9px 0}td,th{padding:9px;border-bottom:1px solid #e5eded}th:first-child{text-align:left;position:sticky;left:0;background:white}td b{color:#007567}.meter{height:6px;border-radius:6px;background:#e2edee;min-width:90px}.meter div{background:#0e9684;height:100%;border-radius:6px}#case{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef4fa;padding:14px;border-radius:10px}#key{background:#eaf7f3;padding:12px}footer{margin:20px 0 35px}.warn{color:#ad481e}label{display:inline-block;margin:4px}#review{margin-top:10px}#vote{font-weight:bold}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid section{margin:0}@media(max-width:800px){.grid{grid-template-columns:1fr}section{padding:12px}th,td{padding:6px}body{font-size:14px}}
+</style>
+<header><nav><b>光谱旁证　/　评分一致性实验</b><a href="cross.html">查看首次实名评测 ↗</a></nav></header>
+<main><h1>换一组评审，得分会变吗？</h1><small>4 个作答入口 × 3 轮 × 8 题　·　96 条回答　·　4 位模型评审　·　数值与论证分别计分</small>
+<section><div class="row"><h2>各轮得分 · 满分 16</h2><div><button id="exclude" class="on">排除同厂商</button> <button id="include">全部厂商</button></div></div>
+<div class="scroll"><table id="rounds"></table></div><small id="explain"></small></section>
+<div class="grid"><section><h2>评审之间的一致性</h2><p><select id="dimension" aria-label="评分维度"><option>数值</option><option>论证</option></select>　每对评审比较同一批 96 条回答</p><div class="scroll"><table id="pairs"></table></div><small>一致率统计相同判断的占比。Cohen’s κ 扣除按各自打分比例估计的偶然一致，分母为零时显示 —。千问的论证分 96 条全为 1，故与其余评审在该维度的 κ 均为 0。高一致率不保证正确。</small></section>
+<section><h2>纳入同厂商评分的影响</h2><div class="scroll"><table id="effect"></table></div><p id="split"></p><small>先将 Sol 与 Terra 的分数平均，随后各厂商等权。豆包没有同厂商评审。差值也受评审宽严和组合影响，不能解释为偏袒的因果证据。</small></section></div>
+<section><div class="row"><h2>匿名复评练习</h2><button id="download">导出完整评分 CSV ↓</button></div>
+<p>先按下方判据评分，再揭示来源与四位评审的原始判断。练习仅在本页展示，不改变实验结果。</p>
+<label><input id="only" type="checkbox" checked>只看外部评审有分歧的回答</label>
+<select id="pick" aria-label="选择匿名回答"></select> <button id="next">下一条</button>
+<h3 id="question"></h3><div id="key"></div><p id="case"></p>
+<label>数值 <select id="num"><option>未选</option><option>0</option><option>1</option></select></label>
+<label>论证 <select id="why"><option>未选</option><option>0</option><option>1</option></select></label>
+<button id="reveal">揭示评分</button><div id="review" aria-live="polite"></div></section>
+<details><summary>实验方法、数据来源与限制</summary><p>第一轮复用原跨厂商回答，第二、三轮重新提交同一组题。每轮独立新会话，匿名码和顺序按评审重新生成。评审只见题目、判据和答案，不见来源、轮次或旧分。文风可能泄露身份。公开数据可查，练习只隐藏页面上的来源。</p><p>网页产品版本与推理配置未知。数值相对误差容限 0.5%，论证要求关键公式及证据边界。三轮样本共用题目，不能当作 96 道独立试题。无人工专家金标准。</p><a href="https://github.com/jinmuyanzuozuomubeishi/ai-data-quality-portfolio/tree/master/materials-review/blind">原始数据与复算代码 ↗</a></details>
+<footer>连政政 · AI 数据质检作品集　/　<a href="index.html">自由复核工作台</a></footer></main>
+<script>
+const [data,pairs,qs,keys]=/*DATA*/, $=id=>document.getElementById(id)
+const products={deepseek:'DeepSeek',qianwen:'千问',doubao:'豆包',astra:'GPT-6.3 Astra'},judges={ds:'DeepSeek',qw:'千问',sol:'GPT-6.2 Sol',terra:'GPT-6.1 Terra'}
+const table=(h,rows)=>'<tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(row=>'<tr><th>'+row[0]+'</th>'+row.slice(1).map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')
+const fmt=x=>x.toFixed(2),mean=a=>a.reduce((x,y)=>x+y,0)/a.length
+function render(field){
+ const scores=[],effect=[]
+ for(const [m,n] of Object.entries(products)){
+ const a=data.filter(x=>x.m===m),v=[1,2,3].map(r=>8*mean(a.filter(x=>x.r===r).map(x=>x[field])))
+ const ext=8*mean(a.map(x=>x.score)),all=8*mean(a.map(x=>x.full))
+ scores.push([n,...v.map(fmt),'<b>'+fmt(mean(v))+'</b>',fmt(Math.max(...v)-Math.min(...v)),'<div class="meter"><div style="width:'+mean(v)*6.25+'%"></div></div>'])
+ effect.push([n,fmt(ext),fmt(all),fmt(all-ext)])
+ }
+ $('rounds').innerHTML=table(['作答产品','第 1 轮','第 2 轮','第 3 轮','均分','极差','均分 / 16'],scores)
+ $('effect').innerHTML=table(['产品','排除','纳入','纳入减排除'],effect)
+ $('explain').textContent=(field==='score'?'已排除与作答产品同厂商的评审。':'已纳入所有评审，按厂商等权。')+'极差为最高轮分减最低轮分，包含回答变化和评分变化。'
+ $('exclude').className=field==='score'?'on':'';$('include').className=field==='full'?'on':''
+}
+$('exclude').onclick=()=>render('score');$('include').onclick=()=>render('full');render('score')
+$('dimension').onchange=()=>$('pairs').innerHTML=table(['评审组合','一致率','κ'],pairs.filter(x=>x[2]===$('dimension').selectedIndex).map(([a,b,d,p,k])=>[judges[a]+' × '+judges[b],(100*p).toFixed(1)+'%',k===null?'—':k.toFixed(3)]))
+$('dimension').onchange()
+$('split').textContent=data.filter(x=>x.split).length+' / 96 条回答存在外部评审分歧（任一维度不同）。'
+const pick=$('pick'),order=data.map((_,i)=>i)
+for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+function show(){
+ const x=data[+pick.value]
+ $('question').textContent='Q'+x.i+'　'+qs[x.i-13];$('key').textContent=keys[x.i-13];$('case').textContent=x.a
+ $('review').replaceChildren();$('num').selectedIndex=$('why').selectedIndex=0
+}
+$('only').onchange=()=>{pick.replaceChildren();order.filter(i=>!$('only').checked||data[i].split).forEach((i,k)=>pick.add(new Option('样本 '+(k+1)+' · Q'+data[i].i,i)));show()}
+$('only').onchange();pick.onchange=show;$('next').onclick=()=>{pick.selectedIndex=(pick.selectedIndex+1)%pick.length;show()}
+$('reveal').onclick=()=>{
+ if(!$('num').selectedIndex||!$('why').selectedIndex){$('review').textContent='请先选择两个分数。';return}
+ const x=data[+pick.value]
+ $('review').innerHTML='<b>'+products[x.m]+' · 第 '+x.r+' 轮</b><div class="scroll"><table>'+table(['评审','数值','论证'],[['你的判断',$('num').value,$('why').value],...Object.entries(x.v).map(([j,v])=>[judges[j],...v])])+'</table></div>'
+}
+$('download').onclick=()=>{
+const t=[['产品','轮次','题号',...Object.values(judges).flatMap(j=>[j+'数值',j+'论证']),'排除同厂商','全部厂商','回答'],...data.map(x=>[products[x.m],x.r,x.i,...Object.values(x.v).flatMap(v=>v.split('')),x.score,x.full,x.a])]
+const csv=t.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));a.download='blind-96.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+</script></html>

@@ -30,7 +30,7 @@ jobs:
       - name: Include materials evaluation
         run: |
           mkdir -p weekend-explorer/materials-review
-          cp materials-review/cross.html materials-review/index.html materials-review/comparison.html weekend-explorer/materials-review/
+          cp materials-review/blind.html materials-review/cross.html materials-review/index.html materials-review/comparison.html weekend-explorer/materials-review/
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
